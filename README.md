@@ -1,5 +1,12 @@
 # EduMind AI
 
+[![CI](https://github.com/hillaryessien18-droid/EduMind-AI/actions/workflows/ci.yml/badge.svg)](https://github.com/hillaryessien18-droid/EduMind-AI/actions/workflows/ci.yml)
+![React](https://img.shields.io/badge/React-18-61DAFB?logo=react&logoColor=white)
+![TypeScript](https://img.shields.io/badge/TypeScript-3178C6?logo=typescript&logoColor=white)
+![Django](https://img.shields.io/badge/Django-REST-092E20?logo=django&logoColor=white)
+![OpenAI](https://img.shields.io/badge/AI-OpenAI-412991?logo=openai&logoColor=white)
+[![License: MIT](https://img.shields.io/badge/License-MIT-blue.svg)](LICENSE)
+
 **Learn Smarter. Grow Faster. Achieve More.**
 
 EduMind AI is an AI-powered learning and tutoring platform. Students browse and enroll in courses, track real progress, take auto-graded quizzes and get step-by-step help from an AI tutor. Tutors build and publish their own courses.
@@ -86,9 +93,8 @@ Windows PowerShell commands:
    ```powershell
    Copy-Item .env.example .env
    ```
-5. Run database migrations. The first time, generate them and commit them to Git:
+5. Apply the database migrations (they are committed in the repo):
    ```powershell
-   python manage.py makemigrations accounts courses quizzes tutor
    python manage.py migrate
    python manage.py createsuperuser
    python manage.py seed_demo   # optional: demo tutors and courses
@@ -168,7 +174,7 @@ The tests cover registration/login, role permissions (students can't create cour
 - **Production:** HTTPS redirect, HSTS, secure cookies, CORS limited to the frontend origin, secrets only from environment variables.
 
 ## Deployment
-- **Backend (Render):** create a Blueprint from `render.yaml`. Set `OPENAI_API_KEY`, `CORS_ALLOWED_ORIGINS` and `CSRF_TRUSTED_ORIGINS` (your Vercel URL). Commit your migrations first, because `build.sh` runs `migrate`.
+- **Backend (Render):** create a Blueprint from `render.yaml`. Set `OPENAI_API_KEY`, `CORS_ALLOWED_ORIGINS` and `CSRF_TRUSTED_ORIGINS` (your Vercel URL). `build.sh` applies the committed migrations on each deploy.
 - **Frontend (Vercel):** import the repo, set the root directory to `frontend`, and set `VITE_API_URL` to `https://<your-render-app>.onrender.com/api`.
 
 ## Future Improvements
@@ -180,5 +186,11 @@ The tests cover registration/login, role permissions (students can't create cour
 - Tutor and admin dashboards, notifications, email verification and password reset
 - Private object storage for uploads (S3-compatible) in production
 
+## License
+Released under the [MIT License](LICENSE).
+
 ## Author
-Ubong Essien Eyo · [github.com/hillaryessien18-droid](https://github.com/hillaryessien18-droid)
+**Ubong Essien** — Full-stack developer (React · Django · AI), Lagos, Nigeria
+
+- GitHub: [@hillaryessien18-droid](https://github.com/hillaryessien18-droid)
+- Email: hillaryessien18@gmail.com

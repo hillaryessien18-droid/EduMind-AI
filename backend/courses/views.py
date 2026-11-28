@@ -55,6 +55,10 @@ class CourseViewSet(viewsets.ModelViewSet):
     permission_classes = [IsOwnerTutorOrAdminOrReadOnly]
 
     def get_permissions(self):
+        # Any signed-in user may enroll in (or leave) a course they can see;
+        # the owner-only object permission applies to editing, not enrolling.
+        if self.action in ("enroll", "authors"):
+            return [IsAuthenticated()]
         perms = [p() for p in self.permission_classes]
         if self.action in ("create", "update", "partial_update", "destroy", "publish"):
             perms.append(IsTutorOrAdmin())
