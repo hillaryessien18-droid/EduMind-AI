@@ -44,12 +44,31 @@ class TutorInfoSerializer(InstructorSerializer):
         return Enrollment.objects.filter(course__instructor=user).values("student").distinct().count()
 
 
+def course_unlocked(context, course) -> bool:
+    """Course.is_unlocked_for, cached per request so a whole outline costs one query."""
+    request = context.get("request")
+    cache = context.setdefault("_unlocked_courses", {})
+    if course.pk not in cache:
+        cache[course.pk] = course.is_unlocked_for(request.user if request else None)
+    return cache[course.pk]
+
+
 class LessonSerializer(serializers.ModelSerializer):
     completed = serializers.SerializerMethodField()
+    locked = serializers.SerializerMethodField()
 
     class Meta:
         model = Lesson
-        fields = ["id", "module", "title", "content", "estimated_minutes", "order", "completed"]
+        fields = ["id", "module", "title", "content", "estimated_minutes", "order", "completed", "locked"]
+
+    def get_locked(self, obj):
+        return not course_unlocked(self.context, obj.module.course)
+
+    def to_representation(self, obj):
+        data = super().to_representation(obj)
+        if data["locked"]:
+            data["content"] = ""
+        return data
 
     def get_completed(self, obj):
         user = self.context.get("request").user if self.context.get("request") else None
@@ -104,9 +123,21 @@ class CourseDetailSerializer(CourseListSerializer):
     modules = ModuleSerializer(many=True, read_only=True)
     instructor = TutorInfoSerializer(read_only=True)
     certificate = serializers.SerializerMethodField()
+    payment = serializers.SerializerMethodField()
 
     class Meta(CourseListSerializer.Meta):
-        fields = CourseListSerializer.Meta.fields + ["modules", "certificate"]
+        fields = CourseListSerializer.Meta.fields + ["modules", "certificate", "payment"]
+
+    def get_payment(self, obj):
+        """The current user's latest unfinished or successful payment for this course, if any."""
+        from payments.models import Payment
+        from payments.serializers import PaymentSerializer
+
+        request = self.context.get("request")
+        if not request or not request.user.is_authenticated:
+            return None
+        payment = Payment.objects.filter(student=request.user, course=obj).exclude(status=Payment.Status.FAILED).first()
+        return PaymentSerializer(payment).data if payment else None
 
     def get_certificate(self, obj):
         """The current user's certificate code for this course, once earned."""

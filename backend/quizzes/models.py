@@ -5,9 +5,14 @@ from courses.models import Course, Lesson
 
 
 class Quiz(models.Model):
+    class Kind(models.TextChoices):
+        QUIZ = "quiz", "Quiz"  # short practice check, usually tied to a lesson
+        TEST = "test", "Test"  # graded assessment covering the course or a module
+
     course = models.ForeignKey(Course, on_delete=models.CASCADE, related_name="quizzes")
     lesson = models.ForeignKey(Lesson, on_delete=models.SET_NULL, null=True, blank=True, related_name="quizzes")
     title = models.CharField(max_length=160)
+    kind = models.CharField(max_length=4, choices=Kind.choices, default=Kind.QUIZ, db_index=True)
     time_limit_minutes = models.PositiveSmallIntegerField(null=True, blank=True)
     created_by = models.ForeignKey(settings.AUTH_USER_MODEL, on_delete=models.CASCADE, related_name="quizzes_created")
     created_at = models.DateTimeField(auto_now_add=True)

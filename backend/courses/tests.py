@@ -2,6 +2,7 @@ from django.urls import reverse
 from rest_framework.test import APITestCase
 
 from accounts.models import TutorProfile, User
+from payments.models import Payment
 
 from .models import Category, Certificate, Course, Enrollment, Lesson, Module
 
@@ -10,7 +11,7 @@ class CourseTests(APITestCase):
     def setUp(self):
         self.tutor = User.objects.create_user(email="t@example.com", password="x", role="tutor")
         self.other_tutor = User.objects.create_user(email="t2@example.com", password="x", role="tutor")
-        self.student = User.objects.create_user(email="s@example.com", password="x")
+        self.student = User.objects.create_user(email="s@example.com", password="x", email_verified=True)
         self.cat = Category.objects.create(name="Design")
         self.published = Course.objects.create(
             title="Pub", instructor=self.tutor, status="published", category=self.cat, price=50, original_price=100
@@ -62,6 +63,10 @@ class CourseTests(APITestCase):
         self.assertEqual([c["title"] for c in res.data["results"]], ["Pub"])
 
     def test_enroll_and_complete_lesson_updates_dashboard(self):
+        Payment.objects.create(
+            student=self.student, course=self.published, course_title="Pub", provider="paypal",
+            amount=50, currency="USD", status=Payment.Status.SUCCESSFUL,
+        )
         self.client.force_authenticate(self.student)
         self.assertEqual(self.client.post(reverse("course-enroll", args=[self.published.id])).status_code, 201)
         self.client.post(reverse("lesson-complete", args=[self.lesson.id]), {"time_spent_seconds": 600})
@@ -134,3 +139,29 @@ class CertificateAndTutorTests(APITestCase):
         self.assertEqual(self.client.get(reverse("dashboard")).data["teaching"], {"courses": 1, "students": 1})
         self.client.force_authenticate(self.student)
         self.assertIsNone(self.client.get(reverse("dashboard")).data["teaching"])
+
+
+class LessonAccessTests(APITestCase):
+    def setUp(self):
+        self.tutor = User.objects.create_user(email="t@example.com", password="x", role="tutor")
+        self.student = User.objects.create_user(email="s@example.com", password="x", email_verified=True)
+        self.course = Course.objects.create(title="Paid", instructor=self.tutor, status="published", price=80)
+        module = Module.objects.create(course=self.course, title="M1")
+        self.lesson = Lesson.objects.create(module=module, title="L1", content="Secret sauce")
+
+    def lesson_data(self, user):
+        self.client.force_authenticate(user)
+        return self.client.get(reverse("course-detail", args=[self.course.id])).data["modules"][0]["lessons"][0]
+
+    def test_outline_is_visible_but_content_locked_until_enrolled(self):
+        data = self.lesson_data(self.student)
+        self.assertEqual((data["title"], data["content"], data["locked"]), ("L1", "", True))
+        self.client.force_authenticate(self.student)
+        direct = self.client.get(reverse("lesson-detail", args=[self.lesson.id])).data
+        self.assertEqual(direct["content"], "")
+
+    def test_enrolled_student_and_author_see_content(self):
+        self.assertEqual(self.lesson_data(self.tutor)["content"], "Secret sauce")
+        Enrollment.objects.create(student=self.student, course=self.course)
+        data = self.lesson_data(self.student)
+        self.assertEqual((data["content"], data["locked"]), ("Secret sauce", False))

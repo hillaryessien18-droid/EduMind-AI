@@ -72,6 +72,15 @@ class Course(models.Model):
             return round((1 - self.price / self.original_price) * 100)
         return 0
 
+    def is_unlocked_for(self, user) -> bool:
+        """Lesson content and quiz questions are for enrolled students (who've paid, for
+        paid courses), the course author and admins. Everyone else sees the outline only."""
+        if not user or not user.is_authenticated:
+            return False
+        if user.is_platform_admin or self.instructor_id == user.id:
+            return True
+        return self.enrollments.filter(student=user).exists()
+
     def save(self, *args, **kwargs):
         if not self.slug:
             base = slugify(self.title)[:160] or "course"

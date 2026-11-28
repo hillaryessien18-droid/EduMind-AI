@@ -23,25 +23,35 @@ export function EmptyState({ title, description, action }: { title: string; desc
   );
 }
 
-export function ErrorState({ message, onRetry }: { message: string; onRetry?: () => void }) {
+/** A short "Failed" headline with the explanation of what went wrong beneath it. */
+export function ErrorState({ message, title = "Failed", onRetry }: { message: string; title?: string; onRetry?: () => void }) {
   return (
     <div role="alert" className="flex items-start gap-3 rounded-xl border border-red-200 bg-red-50 p-4 text-sm text-red-700 dark:border-red-500/30 dark:bg-red-500/10 dark:text-red-300">
       <AlertCircle className="mt-0.5 h-5 w-5 shrink-0" aria-hidden />
-      <div className="flex-1">{message}</div>
+      <div className="flex-1">
+        <p className="font-semibold">{title}</p>
+        <p className="mt-0.5 text-red-600/90 dark:text-red-300/90">{message}</p>
+      </div>
       {onRetry && <button className="font-medium underline" onClick={onRetry}>Retry</button>}
     </div>
   );
 }
 
-export function Toast({ message, onClose }: { message: string; onClose: () => void }) {
+export interface ToastMessage { message: string; error?: boolean }
+
+export function Toast({ message, error = false, onClose }: ToastMessage & { onClose: () => void }) {
   useEffect(() => {
-    const t = setTimeout(onClose, 4000);
+    // Errors stay up longer so the explanation can actually be read.
+    const t = setTimeout(onClose, error ? 9000 : 4000);
     return () => clearTimeout(t);
-  }, [message, onClose]);
+  }, [message, error, onClose]);
   return (
-    <div role="status" className="fixed bottom-6 right-6 z-50 flex items-center gap-3 rounded-xl bg-slate-900 px-4 py-3 text-sm text-white shadow-lg">
-      {message}
-      <button onClick={onClose} className="text-slate-400 hover:text-white" aria-label="Dismiss">✕</button>
+    <div role={error ? "alert" : "status"} className={`fixed bottom-6 right-6 z-50 flex max-w-sm items-start gap-3 rounded-xl px-4 py-3 text-sm text-white shadow-lg ${error ? "bg-red-700" : "bg-slate-900"}`}>
+      {error && <AlertCircle className="mt-0.5 h-5 w-5 shrink-0" aria-hidden />}
+      <div className="flex-1">
+        {error ? <><p className="font-semibold">Failed</p><p className="mt-0.5 text-red-50/90">{message}</p></> : message}
+      </div>
+      <button onClick={onClose} className="text-white/60 hover:text-white" aria-label="Dismiss">✕</button>
     </div>
   );
 }

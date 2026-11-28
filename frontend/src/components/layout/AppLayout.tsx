@@ -5,11 +5,13 @@ import IconRail from "./IconRail";
 import Logo from "./Logo";
 import SectionSidebar from "./SectionSidebar";
 import Topbar, { type Crumb } from "./Topbar";
+import VerifyEmailBanner from "./VerifyEmailBanner";
 
 const TITLES: Record<string, string> = {
   dashboard: "Progress", courses: "Courses", learning: "My Learning", gradebook: "Gradebook",
   tutor: "AI Tutor", settings: "Settings", generator: "Course Generator", flashcards: "Flashcards",
   documents: "Documents", planner: "Study Planner", analytics: "Analytics", notifications: "Notifications",
+  payments: "Payment", quizzes: "Quiz",
 };
 
 function crumbsFor(pathname: string): Crumb[] {
@@ -43,6 +45,7 @@ export default function AppLayout() {
             onExpandSidebar={() => setCollapsed(false)}
             onOpenMobileNav={() => setMobileOpen(true)}
           />
+          <VerifyEmailBanner />
           <main className="flex-1 overflow-y-auto px-4 py-6 sm:px-6">
             <Outlet />
           </main>

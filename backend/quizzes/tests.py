@@ -19,7 +19,28 @@ class QuizScoringTests(APITestCase):
         self.short = Question.objects.create(quiz=self.quiz, type="short", prompt="Capital of Nigeria?")
         Answer.objects.create(question=self.short, text="Abuja", is_correct=True)
 
+    def test_questions_are_locked_until_enrolled(self):
+        self.client.force_authenticate(self.student)
+        res = self.client.get(reverse("quiz-detail", args=[self.quiz.id]))
+        self.assertTrue(res.data["locked"])
+        self.assertEqual(res.data["questions"], [])
+
+    def test_dashboard_lists_quizzes_and_tests_per_enrolled_course(self):
+        Enrollment.objects.create(student=self.student, course=self.course)
+        test = Quiz.objects.create(course=self.course, title="Final test", kind="test", created_by=self.tutor)
+        self.client.force_authenticate(self.student)
+        self.client.post(
+            reverse("quiz-submit", args=[self.quiz.id]), {"responses": {str(self.mcq.id): self.right.id}}, format="json",
+        )
+        course = self.client.get(reverse("dashboard")).data["courses"][0]
+        self.assertIsNone(course["certificate"])
+        by_id = {a["id"]: a for a in course["assessments"]}
+        self.assertEqual((by_id[self.quiz.id]["kind"], by_id[self.quiz.id]["attempts"]), ("quiz", 1))
+        self.assertEqual(by_id[self.quiz.id]["best_percent"], 67)
+        self.assertEqual((by_id[test.id]["kind"], by_id[test.id]["attempts"], by_id[test.id]["best_percent"]), ("test", 0, None))
+
     def test_questions_do_not_leak_correct_answers(self):
+        Enrollment.objects.create(student=self.student, course=self.course)
         self.client.force_authenticate(self.student)
         res = self.client.get(reverse("quiz-detail", args=[self.quiz.id]))
         self.assertNotIn("is_correct", str(res.data))

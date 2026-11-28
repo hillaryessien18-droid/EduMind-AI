@@ -1,11 +1,41 @@
-import { Award, BookOpen, CheckCircle2, Clock, Flame, GraduationCap, MessageSquareText, Trophy, Users } from "lucide-react";
+import { Award, BookOpen, CheckCircle2, ClipboardCheck, Clock, FileCheck2, Flame, GraduationCap, MessageSquareText, Trophy, Users } from "lucide-react";
 import { useCallback, useEffect, useState } from "react";
 import { Link } from "react-router-dom";
 import { Bar, BarChart, CartesianGrid, ResponsiveContainer, Tooltip, XAxis, YAxis } from "recharts";
 import { EmptyState, ErrorState, Spinner } from "../components/ui/States";
 import { api, errorMessage } from "../lib/api";
 import { timeAgo } from "../lib/format";
-import type { Dashboard as DashboardData } from "../lib/types";
+import type { Assessment, Dashboard as DashboardData } from "../lib/types";
+
+function AssessmentList({ kind, items }: { kind: "quiz" | "test"; items: Assessment[] }) {
+  const Icon = kind === "test" ? FileCheck2 : ClipboardCheck;
+  const label = kind === "test" ? "Tests" : "Quizzes";
+  return (
+    <div>
+      <p className="mb-1.5 flex items-center gap-1.5 text-xs font-semibold uppercase tracking-wide text-slate-400"><Icon className="h-3.5 w-3.5" aria-hidden />{label}</p>
+      {items.length === 0 ? (
+        <p className="text-sm text-slate-400">No {label.toLowerCase()} for this course yet.</p>
+      ) : (
+        <ul className="space-y-1">
+          {items.map((a) => (
+            <li key={a.id}>
+              <Link to={`/quizzes/${a.id}`} className="flex items-center gap-2 rounded-lg px-2 py-1.5 text-sm hover:bg-slate-50 dark:hover:bg-white/5">
+                <span className="min-w-0 flex-1 truncate">{a.title}</span>
+                {a.best_percent === null ? (
+                  <span className="text-xs font-medium text-brand-600">Start</span>
+                ) : (
+                  <span className={`rounded-md px-2 py-0.5 text-xs font-medium ${a.best_percent >= 50 ? "bg-emerald-50 text-emerald-700 dark:bg-emerald-500/10 dark:text-emerald-300" : "bg-red-50 text-red-700 dark:bg-red-500/10 dark:text-red-300"}`}>
+                    Best {a.best_percent}% · {a.attempts} {a.attempts === 1 ? "try" : "tries"}
+                  </span>
+                )}
+              </Link>
+            </li>
+          ))}
+        </ul>
+      )}
+    </div>
+  );
+}
 
 function Stat({ icon: Icon, label, value, tint }: { icon: typeof BookOpen; label: string; value: string | number; tint: string }) {
   return (
@@ -96,20 +126,36 @@ export default function Dashboard() {
       </div>
 
       <section className="card p-5">
-        <h2 className="mb-4 font-semibold">Course progress</h2>
+        <h2 className="mb-4 font-semibold">My courses</h2>
         {data.courses.length === 0 ? (
           <EmptyState title="You're not enrolled in any course" description="Pick a course from the catalog to start tracking progress."
             action={<Link to="/courses" className="btn-soft">Browse courses</Link>} />
         ) : (
           <ul className="space-y-4">
             {data.courses.map((c) => (
-              <li key={c.id}>
-                <div className="mb-1 flex justify-between text-sm">
+              <li key={c.id} className="rounded-xl border border-slate-200 p-4 dark:border-white/10">
+                <div className="mb-1 flex flex-wrap justify-between gap-2 text-sm">
                   <Link to={`/courses/${c.id}`} className="font-medium hover:text-brand-600">{c.title}</Link>
                   <span className="text-slate-500">{c.completed_lessons}/{c.total_lessons} lessons · {c.percent}%</span>
                 </div>
                 <div className="h-2 rounded-full bg-slate-100 dark:bg-white/10">
                   <div className="h-2 rounded-full bg-gradient-to-r from-brand-500 to-accent-500" style={{ width: `${c.percent}%` }} />
+                </div>
+                <div className="mt-4 grid gap-4 md:grid-cols-3">
+                  <AssessmentList kind="quiz" items={c.assessments.filter((a) => a.kind === "quiz")} />
+                  <AssessmentList kind="test" items={c.assessments.filter((a) => a.kind === "test")} />
+                  <div>
+                    <p className="mb-1.5 flex items-center gap-1.5 text-xs font-semibold uppercase tracking-wide text-slate-400"><Award className="h-3.5 w-3.5" aria-hidden />Certificate</p>
+                    {c.certificate ? (
+                      <Link to={`/certificates/${c.certificate}`} className="inline-flex items-center gap-2 rounded-lg bg-amber-50 px-3 py-1.5 text-sm font-medium text-amber-700 hover:bg-amber-100 dark:bg-amber-500/10 dark:text-amber-300">
+                        <Award className="h-4 w-4" aria-hidden /> View certificate
+                      </Link>
+                    ) : (
+                      <p className="text-sm text-slate-400">
+                        {c.total_lessons ? `Earned when you finish all lessons (${c.total_lessons - c.completed_lessons} to go).` : "Available once the course has lessons."}
+                      </p>
+                    )}
+                  </div>
                 </div>
               </li>
             ))}

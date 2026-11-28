@@ -103,7 +103,7 @@ class Command(BaseCommand):
                 build_outline(course, spec["modules"])
 
         student, created = User.objects.get_or_create(
-            email="student@demo.edumind.ai", defaults={"first_name": "Demo", "last_name": "Student"}
+            email="student@demo.edumind.ai", defaults={"first_name": "Demo", "last_name": "Student", "email_verified": True}
         )
         if created:
             student.set_password(password)

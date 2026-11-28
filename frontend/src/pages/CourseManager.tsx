@@ -1,11 +1,11 @@
 import { CircleHelp, CloudUpload, LayoutGrid, List, ListFilter, Search } from "lucide-react";
 import { useCallback, useEffect, useMemo, useState } from "react";
-import { Link, useSearchParams } from "react-router-dom";
+import { Link, useNavigate, useSearchParams } from "react-router-dom";
 import CourseCard, { ExpandCatalogCard, type CardAction } from "../components/courses/CourseCard";
 import { CategoriesModal, CreateCourseModal, ImportCourseModal } from "../components/courses/CourseModals";
 import Pagination from "../components/courses/Pagination";
 import Select from "../components/ui/Select";
-import { EmptyState, ErrorState, Spinner, Toast } from "../components/ui/States";
+import { EmptyState, ErrorState, Spinner, Toast, type ToastMessage } from "../components/ui/States";
 import { useAuth } from "../context/AuthContext";
 import { api, errorMessage } from "../lib/api";
 import { categoryStyle, formatPrice } from "../lib/format";
@@ -15,6 +15,7 @@ type ModalKind = "create" | "categories" | "import" | null;
 
 export default function CourseManager({ enrolledOnly = false }: { enrolledOnly?: boolean }) {
   const { user } = useAuth();
+  const navigate = useNavigate();
   const canManage = user?.role === "tutor" || user?.role === "admin";
   const [params, setParams] = useSearchParams();
 
@@ -33,7 +34,7 @@ export default function CourseManager({ enrolledOnly = false }: { enrolledOnly?:
   const [error, setError] = useState("");
   const [view, setView] = useState<"grid" | "list">("grid");
   const [modal, setModal] = useState<ModalKind>(null);
-  const [toast, setToast] = useState("");
+  const [toast, setToast] = useState<ToastMessage | null>(null);
 
   const update = useCallback((patch: Record<string, string | number | null>) => {
     const next = new URLSearchParams(params);
@@ -85,7 +86,7 @@ export default function CourseManager({ enrolledOnly = false }: { enrolledOnly?:
   }, [canManage]);
 
   const run = async (fn: () => Promise<unknown>, success: string) => {
-    try { await fn(); setToast(success); loadCourses(); loadMeta(); } catch (err) { setToast(errorMessage(err)); }
+    try { await fn(); setToast({ message: success }); loadCourses(); loadMeta(); } catch (err) { setToast({ message: errorMessage(err), error: true }); }
   };
 
   const actionsFor = (c: Course): CardAction[] => {
@@ -94,7 +95,10 @@ export default function CourseManager({ enrolledOnly = false }: { enrolledOnly?:
     if (c.status === "published") {
       list.push(c.is_enrolled
         ? { label: "Unenroll", onClick: () => run(() => api.delete(`/courses/${c.id}/enroll/`), "Unenrolled.") }
-        : { label: "Enroll", onClick: () => run(() => api.post(`/courses/${c.id}/enroll/`), `Enrolled in ${c.title}.`) });
+        // Paid courses go straight to choosing a payment method on the course page.
+        : Number(c.price) > 0 && !owns
+          ? { label: `Enroll · ${formatPrice(c.price)}`, onClick: () => navigate(`/courses/${c.id}?checkout=1`) }
+          : { label: "Enroll", onClick: () => run(() => api.post(`/courses/${c.id}/enroll/`), `Enrolled in ${c.title}.`) });
     }
     if (owns) {
       list.push({
@@ -192,15 +196,15 @@ export default function CourseManager({ enrolledOnly = false }: { enrolledOnly?:
 
       {modal === "create" && (
         <CreateCourseModal categories={categories} onClose={() => setModal(null)}
-          onCreated={(c) => { setModal(null); setToast(`Created "${c.title}".`); loadCourses(); loadMeta(); }} />
+          onCreated={(c) => { setModal(null); setToast({ message: `Created "${c.title}".` }); loadCourses(); loadMeta(); }} />
       )}
       {modal === "categories" && (
         <CategoriesModal categories={categories} canEdit={canManage} onClose={() => setModal(null)} onChanged={loadMeta} />
       )}
       {modal === "import" && (
-        <ImportCourseModal onClose={() => setModal(null)} onImported={() => { setModal(null); setToast("Course imported as a draft."); loadCourses(); loadMeta(); }} />
+        <ImportCourseModal onClose={() => setModal(null)} onImported={() => { setModal(null); setToast({ message: "Course imported as a draft." }); loadCourses(); loadMeta(); }} />
       )}
-      {toast && <Toast message={toast} onClose={() => setToast("")} />}
+      {toast && <Toast {...toast} onClose={() => setToast(null)} />}
     </div>
   );
 }

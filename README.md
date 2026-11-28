@@ -173,8 +173,15 @@ The tests cover registration/login, role permissions (students can't create cour
 - **AI safety:** the OpenAI key stays on the server; requests have timeouts, retries and a per-user rate limit; prompts tell the model to ignore instructions inside quoted material; AI-generated code is never executed.
 - **Production:** HTTPS redirect, HSTS, secure cookies, CORS limited to the frontend origin, secrets only from environment variables.
 
+## Payments & email
+- **Enrollment requires payment.** A paid course unlocks only after a confirmed payment; free courses enroll directly. Until then students can browse the outline, but lesson content and quiz questions stay locked. Course authors and admins are exempt.
+- **Flutterwave and PayPal:** the server creates the checkout and, when the student returns, asks the gateway itself whether the full amount arrived, in the right currency, before enrolling them. A Flutterwave webhook (`/api/payments/webhooks/flutterwave/`, checked against `FLUTTERWAVE_WEBHOOK_HASH`) covers students who close the tab early.
+- **Bank transfer:** students see your account details and a payment reference, then submit the sender's name (and optionally a receipt). Approve or reject transfers in **Django admin → Payments**; both send the student an email.
+- **Emails** all go to the address used at registration: a confirmation link, a welcome message once it's confirmed, payment receipts with enrollment confirmations, and bank-transfer updates. Students must confirm their email before paying or enrolling. Locally, emails print to the `runserver` console; set the `EMAIL_*` variables for real SMTP.
+- Each payment method appears at checkout only once its keys are set. See `backend/.env.example`.
+
 ## Deployment
-- **Backend (Render):** create a Blueprint from `render.yaml`. Set `OPENAI_API_KEY`, `CORS_ALLOWED_ORIGINS` and `CSRF_TRUSTED_ORIGINS` (your Vercel URL). `build.sh` applies the committed migrations on each deploy.
+- **Backend (Render):** create a Blueprint from `render.yaml`. Set `OPENAI_API_KEY`, `CORS_ALLOWED_ORIGINS` and `CSRF_TRUSTED_ORIGINS` (your Vercel URL), `FRONTEND_URL` (also your Vercel URL), the `EMAIL_*` SMTP settings, and the Flutterwave, PayPal and bank details you use. `build.sh` applies the committed migrations on each deploy.
 - **Frontend (Vercel):** import the repo, set the root directory to `frontend`, and set `VITE_API_URL` to `https://<your-render-app>.onrender.com/api`.
 
 ## Future Improvements

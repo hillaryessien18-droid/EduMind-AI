@@ -8,6 +8,8 @@ export interface User {
   display_name: string;
   role: Role;
   avatar: string | null;
+  /** Confirmed through the link emailed at registration; required to pay and enroll. */
+  email_verified: boolean;
 }
 
 export interface Category {
@@ -48,6 +50,8 @@ export interface Lesson {
   estimated_minutes: number;
   order: number;
   completed: boolean;
+  /** True until the user is enrolled (or owns the course); content is then empty. */
+  locked: boolean;
 }
 
 export interface Module {
@@ -82,6 +86,90 @@ export interface Course {
   modules?: Module[];
   /** The current user's certificate code, once they've completed every lesson (course details only). */
   certificate?: string | null;
+  /** The current user's latest pending or successful payment for this course (course details only). */
+  payment?: Payment | null;
+}
+
+export type PaymentProvider = "flutterwave" | "paypal" | "bank_transfer";
+export type PaymentStatus = "pending" | "awaiting_review" | "successful" | "failed";
+
+export interface Payment {
+  reference: string;
+  course: number | null;
+  course_title: string;
+  provider: PaymentProvider;
+  provider_display: string;
+  status: PaymentStatus;
+  amount: string;
+  currency: string;
+  payer_name: string;
+  review_note: string;
+  paid_at: string | null;
+  created_at: string;
+}
+
+export interface BankDetails {
+  bank_name: string;
+  account_name: string;
+  account_number: string;
+  swift_code: string;
+  instructions: string;
+}
+
+export interface PaymentOptions {
+  currency: string;
+  providers: Record<PaymentProvider, boolean>;
+  bank: BankDetails | null;
+}
+
+/** Checkout response: gateways return redirect_url, bank transfer returns bank details. */
+export type Checkout = Payment & { redirect_url?: string; bank?: BankDetails | null };
+
+export type QuizKind = "quiz" | "test";
+
+export interface QuizQuestion {
+  id: number;
+  type: "mcq" | "tf" | "short";
+  prompt: string;
+  points: number;
+  order: number;
+  answers: { id: number; text: string }[];
+}
+
+export interface Quiz {
+  id: number;
+  course: number;
+  lesson: number | null;
+  title: string;
+  kind: QuizKind;
+  time_limit_minutes: number | null;
+  question_count: number;
+  questions: QuizQuestion[];
+  /** True until the user is enrolled; questions are then empty. */
+  locked: boolean;
+}
+
+export interface QuizAttempt {
+  id: number;
+  quiz: number;
+  quiz_title: string;
+  quiz_kind: QuizKind;
+  submitted_at: string;
+  score: number;
+  max_score: number;
+  percent: number;
+  results: Record<string, { given: unknown; correct: boolean; correct_answers: (number | string)[]; explanation: string }>;
+}
+
+/** A quiz or test on the dashboard, with the student's record on it. */
+export interface Assessment {
+  id: number;
+  title: string;
+  kind: QuizKind;
+  question_count: number;
+  time_limit_minutes: number | null;
+  attempts: number;
+  best_percent: number | null;
 }
 
 /** Card-level course info the public catalog shows to visitors. */
@@ -132,7 +220,10 @@ export interface Dashboard {
     quiz_average: number | null;
     quizzes_taken: number;
   };
-  courses: { id: number; title: string; completed_lessons: number; total_lessons: number; percent: number }[];
+  courses: {
+    id: number; title: string; completed_lessons: number; total_lessons: number; percent: number;
+    certificate: string | null; assessments: Assessment[];
+  }[];
   weekly_activity: { date: string; minutes: number }[];
   recent_conversations: { id: number; title: string; updated_at: string }[];
   certificates: Certificate[];

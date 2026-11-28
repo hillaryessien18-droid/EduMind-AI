@@ -14,4 +14,11 @@ class QuestionAdmin(admin.ModelAdmin):
     list_display = ["prompt", "quiz", "type", "points"]
 
 
-admin.site.register([Quiz, QuizAttempt])
+@admin.register(Quiz)
+class QuizAdmin(admin.ModelAdmin):
+    list_display = ["title", "kind", "course", "lesson", "time_limit_minutes", "created_at"]
+    list_filter = ["kind", "course"]
+    search_fields = ["title", "course__title"]
+
+
+admin.site.register(QuizAttempt)

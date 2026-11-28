@@ -1,10 +1,14 @@
+from django.utils.encoding import force_str
+from django.utils.http import urlsafe_base64_decode
 from rest_framework import generics, permissions, status
 from rest_framework.response import Response
+from rest_framework.throttling import ScopedRateThrottle
 from rest_framework.views import APIView
 from rest_framework_simplejwt.exceptions import TokenError
 from rest_framework_simplejwt.tokens import RefreshToken
 
-from .models import StudentProfile
+from .emails import email_verification_token, send_verification_email, send_welcome_email
+from .models import StudentProfile, User
 from .serializers import RegisterSerializer, StudentProfileSerializer, UserSerializer
 
 
@@ -21,10 +25,50 @@ class RegisterView(generics.CreateAPIView):
         serializer = self.get_serializer(data=request.data)
         serializer.is_valid(raise_exception=True)
         user = serializer.save()
+        send_verification_email(user)
         return Response(
             {"user": UserSerializer(user).data, "tokens": tokens_for(user)},
             status=status.HTTP_201_CREATED,
         )
+
+
+class VerifyEmailView(APIView):
+    """Confirms the address from the emailed link, then sends the welcome email."""
+
+    permission_classes = [permissions.AllowAny]
+    authentication_classes = []
+
+    def post(self, request):
+        try:
+            user = User.objects.get(pk=force_str(urlsafe_base64_decode(request.data.get("uid", ""))))
+        except (User.DoesNotExist, ValueError, TypeError, OverflowError):
+            user = None
+        if user and user.email_verified:
+            return Response({"detail": "Your email is already confirmed."})
+        if not user or not email_verification_token.check_token(user, request.data.get("token", "")):
+            return Response(
+                {"detail": "This confirmation link is invalid or has expired. Request a new one."},
+                status=status.HTTP_400_BAD_REQUEST,
+            )
+        user.email_verified = True
+        user.save(update_fields=["email_verified"])
+        send_welcome_email(user)
+        return Response({"detail": "Email confirmed. Welcome to EduMind AI!"})
+
+
+class ResendVerificationView(APIView):
+    throttle_classes = [ScopedRateThrottle]
+    throttle_scope = "email"
+
+    def post(self, request):
+        if request.user.email_verified:
+            return Response({"detail": "Your email is already confirmed."}, status=status.HTTP_400_BAD_REQUEST)
+        if not send_verification_email(request.user):
+            return Response(
+                {"detail": "We couldn't send the email right now. Please try again shortly."},
+                status=status.HTTP_503_SERVICE_UNAVAILABLE,
+            )
+        return Response({"detail": f"We've sent a new confirmation link to {request.user.email}."})
 
 
 class LogoutView(APIView):

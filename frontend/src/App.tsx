@@ -12,9 +12,12 @@ import Gradebook from "./pages/Gradebook";
 import Landing from "./pages/Landing";
 import { Login, Register } from "./pages/Auth";
 import NotFound from "./pages/NotFound";
+import PaymentReturn from "./pages/PaymentReturn";
 import Planned from "./pages/Planned";
+import QuizPage from "./pages/QuizPage";
 import Settings from "./pages/Settings";
 import TutorChat from "./pages/TutorChat";
+import VerifyEmail from "./pages/VerifyEmail";
 
 function RequireAuth({ children }: { children: ReactNode }) {
   const { user, loading } = useAuth();
@@ -33,10 +36,13 @@ export default function App() {
       <Route path="/certificates/:code" element={<CertificatePage />} />
       <Route path="/login" element={<Login />} />
       <Route path="/register" element={<Register />} />
+      <Route path="/verify-email" element={<VerifyEmail />} />
       <Route element={<RequireAuth><AppLayout /></RequireAuth>}>
         <Route path="/dashboard" element={<Dashboard />} />
         <Route path="/courses" element={<CourseManager />} />
         <Route path="/courses/:id" element={<CourseDetail />} />
+        <Route path="/quizzes/:id" element={<QuizPage />} />
+        <Route path="/payments/return" element={<PaymentReturn />} />
         <Route path="/learning" element={<CourseManager enrolledOnly />} />
         <Route path="/gradebook" element={<Gradebook />} />
         <Route path="/tutor" element={<TutorChat />} />

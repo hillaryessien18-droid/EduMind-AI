@@ -47,6 +47,7 @@ INSTALLED_APPS = [
     "courses",
     "quizzes",
     "tutor",
+    "payments",
 ]
 
 MIDDLEWARE = [
@@ -131,6 +132,7 @@ REST_FRAMEWORK = {
         "anon": "30/minute",
         "user": "240/minute",
         "ai": os.getenv("AI_RATE_LIMIT", "20/minute"),
+        "email": "5/hour",
     },
 }
 
@@ -174,6 +176,41 @@ OPENAI_MAX_RETRIES = int(os.getenv("OPENAI_MAX_RETRIES", "2"))
 # USD per 1M tokens, used for cost estimates in AIUsageLog.
 OPENAI_INPUT_COST_PER_M = float(os.getenv("OPENAI_INPUT_COST_PER_M", "0.15"))
 OPENAI_OUTPUT_COST_PER_M = float(os.getenv("OPENAI_OUTPUT_COST_PER_M", "0.60"))
+
+# --- Email -----------------------------------------------------------------
+# Every message goes to the address the user registered with. Without SMTP settings,
+# emails are printed to the console so local development needs no mail server.
+EMAIL_BACKEND = os.getenv("EMAIL_BACKEND", "django.core.mail.backends.console.EmailBackend")
+EMAIL_HOST = os.getenv("EMAIL_HOST", "")
+EMAIL_PORT = int(os.getenv("EMAIL_PORT", "587"))
+EMAIL_HOST_USER = os.getenv("EMAIL_HOST_USER", "")
+EMAIL_HOST_PASSWORD = os.getenv("EMAIL_HOST_PASSWORD", "")
+EMAIL_USE_TLS = env_bool("EMAIL_USE_TLS", True)
+EMAIL_TIMEOUT = 15
+DEFAULT_FROM_EMAIL = os.getenv("DEFAULT_FROM_EMAIL", "EduMind AI <no-reply@edumind.ai>")
+# Links in emails and payment redirects point here (no trailing slash).
+FRONTEND_URL = os.getenv("FRONTEND_URL", "http://localhost:5173").rstrip("/")
+
+# --- Payments --------------------------------------------------------------
+# Course prices are charged in this currency on every gateway.
+PAYMENT_CURRENCY = os.getenv("PAYMENT_CURRENCY", "USD")
+FLUTTERWAVE_SECRET_KEY = os.getenv("FLUTTERWAVE_SECRET_KEY", "")
+# The "secret hash" set in the Flutterwave dashboard; sent back in each webhook's verif-hash header.
+FLUTTERWAVE_WEBHOOK_HASH = os.getenv("FLUTTERWAVE_WEBHOOK_HASH", "")
+PAYPAL_CLIENT_ID = os.getenv("PAYPAL_CLIENT_ID", "")
+PAYPAL_CLIENT_SECRET = os.getenv("PAYPAL_CLIENT_SECRET", "")
+PAYPAL_MODE = os.getenv("PAYPAL_MODE", "sandbox")  # sandbox | live
+# Bank transfer is offered only when an account number is set.
+BANK_TRANSFER = {
+    "bank_name": os.getenv("BANK_NAME", ""),
+    "account_name": os.getenv("BANK_ACCOUNT_NAME", ""),
+    "account_number": os.getenv("BANK_ACCOUNT_NUMBER", ""),
+    "swift_code": os.getenv("BANK_SWIFT_CODE", ""),
+    "instructions": os.getenv(
+        "BANK_TRANSFER_INSTRUCTIONS",
+        "Use your payment reference as the transfer narration so we can match it.",
+    ),
+}
 
 LOGGING = {
     "version": 1,

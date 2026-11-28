@@ -11,6 +11,7 @@ from rest_framework.views import APIView
 
 from accounts.models import User
 from accounts.permissions import IsOwnerTutorOrAdminOrReadOnly, IsTutorOrAdmin
+from payments.services import has_paid, send_enrollment_email
 
 from .models import Category, Certificate, Course, Enrollment, Lesson, LessonProgress, Module
 from .serializers import (
@@ -110,7 +111,22 @@ class CourseViewSet(viewsets.ModelViewSet):
             return Response(status=status.HTTP_204_NO_CONTENT)
         if course.status != Course.Status.PUBLISHED:
             return Response({"detail": "Course is not published."}, status=status.HTTP_400_BAD_REQUEST)
-        Enrollment.objects.get_or_create(student=request.user, course=course)
+        user = request.user
+        if not user.email_verified:
+            return Response(
+                {"detail": "Confirm your email address before enrolling."}, status=status.HTTP_403_FORBIDDEN
+            )
+        # Paid courses unlock only through a confirmed payment (see payments.services.mark_successful),
+        # except for the course author and admins. Leaving and re-joining doesn't charge twice.
+        exempt = user.is_platform_admin or course.instructor_id == user.id
+        if course.price > 0 and not exempt and not has_paid(user, course):
+            return Response(
+                {"detail": "Pay for this course to enroll.", "payment_required": True},
+                status=status.HTTP_402_PAYMENT_REQUIRED,
+            )
+        _, created = Enrollment.objects.get_or_create(student=user, course=course)
+        if created and course.price <= 0:
+            send_enrollment_email(user, course)
         return Response({"enrolled": True}, status=status.HTTP_201_CREATED)
 
     @action(detail=False, methods=["get"])
@@ -227,6 +243,27 @@ class CertificateVerifyView(APIView):
 class DashboardView(APIView):
     """All numbers come from the current user's real records."""
 
+    @staticmethod
+    def assessments(user, course):
+        """The course's quizzes and tests with the student's attempt count and best score on each."""
+        from quizzes.models import Quiz
+
+        quizzes = Quiz.objects.filter(course=course).annotate(question_count=Count("questions", distinct=True))
+        attempts = {}
+        for a in user.quiz_attempts.filter(quiz__course=course, submitted_at__isnull=False):
+            percent = round(a.score / a.max_score * 100) if a.max_score else 0
+            best = attempts.setdefault(a.quiz_id, {"attempts": 0, "best_percent": 0})
+            best["attempts"] += 1
+            best["best_percent"] = max(best["best_percent"], percent)
+        return [
+            {
+                "id": q.id, "title": q.title, "kind": q.kind, "question_count": q.question_count,
+                "time_limit_minutes": q.time_limit_minutes,
+                **attempts.get(q.id, {"attempts": 0, "best_percent": None}),
+            }
+            for q in quizzes.order_by("kind", "created_at")
+        ]
+
     def get(self, request):
         user = request.user
         from quizzes.models import QuizAttempt
@@ -234,6 +271,7 @@ class DashboardView(APIView):
 
         enrollments = Enrollment.objects.filter(student=user).select_related("course")
         progress = LessonProgress.objects.filter(student=user, completed=True)
+        certificates = dict(Certificate.objects.filter(student=user).values_list("course_id", "code"))
         courses = []
         for e in enrollments:
             total = Lesson.objects.filter(module__course=e.course).count()
@@ -242,6 +280,8 @@ class DashboardView(APIView):
                 "id": e.course_id, "title": e.course.title,
                 "completed_lessons": done, "total_lessons": total,
                 "percent": round(done / total * 100) if total else 0,
+                "certificate": certificates.get(e.course_id),
+                "assessments": self.assessments(user, e.course),
             })
 
         # Streak: consecutive days (ending today or yesterday) with a completed lesson.

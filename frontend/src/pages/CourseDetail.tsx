@@ -1,22 +1,29 @@
-import { Award, BookOpen, CheckCircle2, Circle, Clock, Users } from "lucide-react";
+import { Award, BookOpen, CheckCircle2, Circle, ClipboardCheck, Clock, Lock, Users } from "lucide-react";
 import { useCallback, useEffect, useState } from "react";
+import { isAxiosError } from "axios";
 import ReactMarkdown from "react-markdown";
-import { Link, useParams } from "react-router-dom";
+import { Link, useParams, useSearchParams } from "react-router-dom";
 import CourseCover from "../components/courses/CourseCover";
 import CourseSchedule from "../components/courses/CourseSchedule";
 import TutorCard from "../components/courses/TutorCard";
-import { ErrorState, Spinner, Toast } from "../components/ui/States";
+import CheckoutModal from "../components/payments/CheckoutModal";
+import { ErrorState, Spinner, Toast, type ToastMessage } from "../components/ui/States";
+import { useAuth } from "../context/AuthContext";
 import { api, errorMessage } from "../lib/api";
 import { categoryStyle, formatPrice } from "../lib/format";
-import type { Course, Lesson } from "../lib/types";
+import type { Course, Lesson, Paginated, Quiz } from "../lib/types";
 
 export default function CourseDetail() {
   const { id } = useParams();
   const [course, setCourse] = useState<Course | null>(null);
   const [error, setError] = useState("");
   const [active, setActive] = useState<Lesson | null>(null);
-  const [toast, setToast] = useState("");
+  const [toast, setToast] = useState<ToastMessage | null>(null);
+  const [checkout, setCheckout] = useState(false);
+  const [quizzes, setQuizzes] = useState<Quiz[]>([]);
   const [openedAt, setOpenedAt] = useState(Date.now());
+  const { user } = useAuth();
+  const [params, setParams] = useSearchParams();
 
   const load = useCallback(() => {
     setError("");
@@ -27,9 +34,31 @@ export default function CourseDetail() {
   }, [id]);
   useEffect(load, [load]);
   useEffect(() => setOpenedAt(Date.now()), [active?.id]);
+  useEffect(() => {
+    api.get<Paginated<Quiz>>("/quizzes/", { params: { course: id, page_size: 48 } })
+      .then((r) => setQuizzes(r.data.results)).catch(() => setQuizzes([]));
+  }, [id]);
+
+  const fail = (e: unknown) => setToast({ message: errorMessage(e), error: true });
+
+  // Arriving from a catalog "Enroll" button on a paid course: open the payment choice right away.
+  useEffect(() => {
+    if (!course || params.get("checkout") !== "1") return;
+    setParams({}, { replace: true });
+    if (!course.is_enrolled && course.payment?.status !== "awaiting_review") setCheckout(true);
+  }, [course, params, setParams]);
 
   const enroll = async () => {
-    try { await api.post(`/courses/${id}/enroll/`); setToast("You're enrolled!"); load(); } catch (e) { setToast(errorMessage(e)); }
+    const owns = user?.role === "admin" || course?.instructor.id === user?.id;
+    const paid = course?.payment?.status === "successful";
+    if (Number(course?.price) > 0 && !owns && !paid) { setCheckout(true); return; }
+    try {
+      await api.post(`/courses/${id}/enroll/`);
+      setToast({ message: "You're enrolled! A confirmation is on its way to your inbox." });
+      load();
+    } catch (e) {
+      if (isAxiosError(e) && e.response?.status === 402) setCheckout(true); else fail(e);
+    }
   };
 
   const complete = async (lesson: Lesson) => {
@@ -37,10 +66,10 @@ export default function CourseDetail() {
       const { data } = await api.post<{ certificate: string | null }>(
         `/lessons/${lesson.id}/complete/`, { time_spent_seconds: Math.round((Date.now() - openedAt) / 1000) },
       );
-      setToast(data.certificate && !course?.certificate ? "Course complete! Your certificate is ready." : "Lesson marked complete.");
+      setToast({ message: data.certificate && !course?.certificate ? "Course complete! Your certificate is ready." : "Lesson marked complete." });
       setActive({ ...lesson, completed: true });
       load();
-    } catch (e) { setToast(errorMessage(e)); }
+    } catch (e) { fail(e); }
   };
 
   if (error) return <ErrorState message={error} onRetry={load} />;
@@ -68,8 +97,12 @@ export default function CourseDetail() {
           <div className="mt-5 flex gap-2">
             {course.is_enrolled ? (
               <span className="btn-soft">Enrolled · {done}/{lessons.length} lessons done</span>
+            ) : course.payment?.status === "awaiting_review" ? (
+              <span className="btn-soft">Bank transfer under review · we'll email you once it's confirmed</span>
             ) : course.status === "published" ? (
-              <button className="btn-primary" onClick={enroll}>Enroll now</button>
+              <button className="btn-primary" onClick={enroll}>
+                {Number(course.price) > 0 && course.payment?.status !== "successful" ? `Enroll now · ${formatPrice(course.price)}` : "Enroll now"}
+              </button>
             ) : (
               <span className="btn-ghost">Draft: publish it to allow enrollment</span>
             )}
@@ -129,7 +162,18 @@ export default function CourseDetail() {
                 <h2 className="text-lg font-semibold">{active.title}</h2>
                 <span className="flex items-center gap-1 text-xs text-slate-500"><Clock className="h-3.5 w-3.5" /> {active.estimated_minutes} min</span>
               </div>
-              <div className="prose-chat text-sm leading-relaxed"><ReactMarkdown>{active.content || "_This lesson has no content yet._"}</ReactMarkdown></div>
+              {active.locked ? (
+                <div className="flex flex-col items-center rounded-xl border border-dashed border-slate-200 px-6 py-10 text-center dark:border-white/10">
+                  <Lock className="h-8 w-8 text-slate-400" aria-hidden />
+                  <p className="mt-3 font-medium text-slate-900 dark:text-white">Enroll to unlock this lesson</p>
+                  <p className="mt-1 max-w-sm text-sm text-slate-500">The outline is free to browse. Lessons, quizzes and tests open once you're enrolled{Number(course.price) > 0 ? " and your payment is confirmed" : ""}.</p>
+                  {course.status === "published" && course.payment?.status !== "awaiting_review" && (
+                    <button className="btn-primary mt-4" onClick={enroll}>Enroll now</button>
+                  )}
+                </div>
+              ) : (
+                <div className="prose-chat text-sm leading-relaxed"><ReactMarkdown>{active.content || "_This lesson has no content yet._"}</ReactMarkdown></div>
+              )}
               {course.is_enrolled && (
                 <button className="btn-primary mt-6" disabled={active.completed} onClick={() => complete(active)}>
                   {active.completed ? "Completed" : "Mark as complete"}
@@ -141,8 +185,28 @@ export default function CourseDetail() {
           )}
         </section>
       </div>
+      {quizzes.length > 0 && (
+        <section className="card p-5">
+          <h2 className="mb-3 flex items-center gap-2 font-semibold"><ClipboardCheck className="h-5 w-5 text-brand-500" aria-hidden /> Quizzes &amp; tests</h2>
+          <ul className="grid gap-2 sm:grid-cols-2">
+            {quizzes.map((q) => (
+              <li key={q.id}>
+                <Link to={`/quizzes/${q.id}`} className="flex items-center gap-3 rounded-xl border border-slate-200 p-3 hover:border-brand-300 dark:border-white/10">
+                  <span className={`rounded-md px-2 py-0.5 text-xs font-medium ${q.kind === "test" ? "bg-accent-500/10 text-accent-600" : "bg-brand-50 text-brand-700 dark:bg-brand-500/10 dark:text-brand-200"}`}>{q.kind === "test" ? "Test" : "Quiz"}</span>
+                  <span className="min-w-0 flex-1 truncate text-sm font-medium">{q.title}</span>
+                  {q.locked ? <Lock className="h-4 w-4 text-slate-400" aria-label="Locked" /> : <span className="text-xs text-slate-500">{q.question_count} questions</span>}
+                </Link>
+              </li>
+            ))}
+          </ul>
+        </section>
+      )}
       <TutorCard tutor={course.instructor} />
-      {toast && <Toast message={toast} onClose={() => setToast("")} />}
+      {checkout && (
+        <CheckoutModal course={course} onClose={() => setCheckout(false)}
+          onSubmitted={(message) => { setCheckout(false); setToast({ message }); load(); }} />
+      )}
+      {toast && <Toast {...toast} onClose={() => setToast(null)} />}
     </div>
   );
 }

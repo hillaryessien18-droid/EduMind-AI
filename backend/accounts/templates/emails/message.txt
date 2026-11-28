@@ -1,0 +1,8 @@
+{% autoescape off %}Hi {{ name }},
+{% for p in paragraphs %}
+{{ p }}
+{% endfor %}{% if action_url %}
+{{ action_label }}: {{ action_url }}
+{% endif %}
+The EduMind AI team
+{% endautoescape %}
