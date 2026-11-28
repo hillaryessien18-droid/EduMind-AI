@@ -1,7 +1,7 @@
 import { BarChart3, Bot, BookOpen, CheckCircle2 } from "lucide-react";
 import { Link } from "react-router-dom";
 import CatalogTeaser from "../components/courses/CatalogTeaser";
-import Logo from "../components/layout/Logo";
+import PublicShell from "../components/layout/PublicShell";
 
 const features = [
   { icon: Bot, title: "AI personal tutor", text: "Step-by-step explanations, hints before answers, and a Socratic mode." },
@@ -12,14 +12,7 @@ const features = [
 
 export default function Landing() {
   return (
-    <div className="min-h-screen bg-white dark:bg-navy-900">
-      <header className="mx-auto flex max-w-6xl items-center justify-between px-6 py-5">
-        <div className="flex items-center gap-2 text-lg font-semibold"><Logo className="h-8 w-8" /> EduMind AI</div>
-        <nav className="flex items-center gap-2">
-          <Link to="/login" className="btn-ghost">Sign in</Link>
-          <Link to="/register" className="btn-primary">Get started</Link>
-        </nav>
-      </header>
+    <PublicShell>
       <section className="mx-auto max-w-6xl px-6 pb-20 pt-16 text-center">
         <span className="rounded-full bg-brand-50 px-3 py-1 text-xs font-medium text-brand-700 dark:bg-brand-500/10 dark:text-brand-200">AI-powered learning platform</span>
         <h1 className="mx-auto mt-6 max-w-3xl text-4xl font-semibold leading-tight text-navy-900 dark:text-white sm:text-6xl">
@@ -41,6 +34,6 @@ export default function Landing() {
           </div>
         ))}
       </section>
-    </div>
+    </PublicShell>
   );
 }

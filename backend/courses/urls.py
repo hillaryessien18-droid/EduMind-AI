@@ -1,7 +1,16 @@
 from django.urls import path
 from rest_framework.routers import DefaultRouter
 
-from .views import CategoryViewSet, CourseViewSet, DashboardView, LessonViewSet, ModuleViewSet, PublicCatalogView
+from .views import (
+    CategoryViewSet,
+    CertificateListView,
+    CertificateVerifyView,
+    CourseViewSet,
+    DashboardView,
+    LessonViewSet,
+    ModuleViewSet,
+    PublicCatalogView,
+)
 
 router = DefaultRouter()
 router.register("categories", CategoryViewSet, basename="category")
@@ -12,5 +21,7 @@ router.register("lessons", LessonViewSet, basename="lesson")
 urlpatterns = [
     path("dashboard/", DashboardView.as_view(), name="dashboard"),
     path("catalog/", PublicCatalogView.as_view(), name="catalog"),
+    path("certificates/", CertificateListView.as_view(), name="certificate-list"),
+    path("certificates/<str:code>/", CertificateVerifyView.as_view(), name="certificate-verify"),
     *router.urls,
 ]

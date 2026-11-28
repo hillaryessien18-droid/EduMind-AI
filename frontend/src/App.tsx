@@ -3,6 +3,8 @@ import type { ReactNode } from "react";
 import AppLayout from "./components/layout/AppLayout";
 import { Spinner } from "./components/ui/States";
 import { useAuth } from "./context/AuthContext";
+import About from "./pages/About";
+import CertificatePage from "./pages/Certificate";
 import CourseDetail from "./pages/CourseDetail";
 import CourseManager from "./pages/CourseManager";
 import Dashboard from "./pages/Dashboard";
@@ -27,6 +29,8 @@ export default function App() {
   return (
     <Routes>
       <Route path="/" element={user ? <Navigate to="/dashboard" replace /> : <Landing />} />
+      <Route path="/about" element={<About />} />
+      <Route path="/certificates/:code" element={<CertificatePage />} />
       <Route path="/login" element={<Login />} />
       <Route path="/register" element={<Register />} />
       <Route element={<RequireAuth><AppLayout /></RequireAuth>}>

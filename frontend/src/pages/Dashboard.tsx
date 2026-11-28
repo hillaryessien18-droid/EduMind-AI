@@ -1,4 +1,4 @@
-import { BookOpen, CheckCircle2, Clock, Flame, MessageSquareText, Trophy } from "lucide-react";
+import { Award, BookOpen, CheckCircle2, Clock, Flame, GraduationCap, MessageSquareText, Trophy, Users } from "lucide-react";
 import { useCallback, useEffect, useState } from "react";
 import { Link } from "react-router-dom";
 import { Bar, BarChart, CartesianGrid, ResponsiveContainer, Tooltip, XAxis, YAxis } from "recharts";
@@ -48,6 +48,13 @@ export default function Dashboard() {
         <Stat icon={Flame} label="Day streak" value={stats.streak_days} tint="bg-orange-50 text-orange-600 dark:bg-orange-500/10" />
         <Stat icon={Trophy} label="Quiz average" value={stats.quiz_average === null ? "—" : `${stats.quiz_average}%`} tint="bg-accent-500/10 text-accent-600" />
       </div>
+
+      {data.teaching && (
+        <div className="grid gap-4 sm:grid-cols-2">
+          <Stat icon={GraduationCap} label="Published courses you teach" value={data.teaching.courses} tint="bg-teal-50 text-teal-600 dark:bg-teal-500/10" />
+          <Stat icon={Users} label="Students taught so far" value={data.teaching.students} tint="bg-sky-50 text-sky-600 dark:bg-sky-500/10" />
+        </div>
+      )}
 
       <div className="grid gap-4 lg:grid-cols-3">
         <section className="card p-5 lg:col-span-2">
@@ -104,6 +111,27 @@ export default function Dashboard() {
                 <div className="h-2 rounded-full bg-slate-100 dark:bg-white/10">
                   <div className="h-2 rounded-full bg-gradient-to-r from-brand-500 to-accent-500" style={{ width: `${c.percent}%` }} />
                 </div>
+              </li>
+            ))}
+          </ul>
+        )}
+      </section>
+
+      <section className="card p-5">
+        <h2 className="mb-4 flex items-center gap-2 font-semibold"><Award className="h-5 w-5 text-amber-500" aria-hidden /> My certificates</h2>
+        {data.certificates.length === 0 ? (
+          <p className="text-sm text-slate-500">Complete every lesson in a course to earn a certificate of completion.</p>
+        ) : (
+          <ul className="grid gap-3 sm:grid-cols-2">
+            {data.certificates.map((c) => (
+              <li key={c.code}>
+                <Link to={`/certificates/${c.code}`} className="flex items-center gap-3 rounded-xl border border-slate-200 p-3 hover:border-amber-300 hover:bg-amber-50/50 dark:border-white/10 dark:hover:bg-white/5">
+                  <Award className="h-8 w-8 shrink-0 text-amber-500" aria-hidden />
+                  <span className="min-w-0 flex-1">
+                    <span className="block truncate text-sm font-medium">{c.course_title}</span>
+                    <span className="block text-xs text-slate-500">Issued {new Date(c.issued_at).toLocaleDateString()} · {c.code}</span>
+                  </span>
+                </Link>
               </li>
             ))}
           </ul>

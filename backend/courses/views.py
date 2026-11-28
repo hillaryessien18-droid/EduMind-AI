@@ -12,9 +12,10 @@ from rest_framework.views import APIView
 from accounts.models import User
 from accounts.permissions import IsOwnerTutorOrAdminOrReadOnly, IsTutorOrAdmin
 
-from .models import Category, Course, Enrollment, Lesson, LessonProgress, Module
+from .models import Category, Certificate, Course, Enrollment, Lesson, LessonProgress, Module
 from .serializers import (
     CategorySerializer,
+    CertificateSerializer,
     CourseDetailSerializer,
     CourseListSerializer,
     InstructorSerializer,
@@ -198,7 +199,29 @@ class LessonViewSet(viewsets.ModelViewSet):
         progress.completed_at = progress.completed_at or timezone.now()
         progress.time_spent_seconds += seconds
         progress.save()
-        return Response({"completed": True})
+        certificate = Certificate.issue_if_complete(request.user, lesson.course)
+        return Response({"completed": True, "certificate": certificate.code if certificate else None})
+
+
+class CertificateListView(APIView):
+    """The signed-in user's certificates."""
+
+    def get(self, request):
+        certs = Certificate.objects.filter(student=request.user)
+        return Response(CertificateSerializer(certs, many=True).data)
+
+
+class CertificateVerifyView(APIView):
+    """Public lookup by code, so anyone (e.g. an employer) can check a certificate is genuine."""
+
+    permission_classes = [AllowAny]
+    authentication_classes = []
+
+    def get(self, request, code):
+        cert = Certificate.objects.filter(code=code.upper()).first()
+        if not cert:
+            return Response({"detail": "No certificate with this code."}, status=status.HTTP_404_NOT_FOUND)
+        return Response(CertificateSerializer(cert).data)
 
 
 class DashboardView(APIView):
@@ -242,6 +265,12 @@ class DashboardView(APIView):
         quiz_avg = round(avg["s"] / avg["m"] * 100) if avg["m"] else None
 
         convos = AIConversation.objects.filter(user=user).order_by("-updated_at")[:5]
+        teaching = None
+        if user.role in (User.Role.TUTOR, User.Role.ADMIN):
+            teaching = {
+                "courses": Course.objects.filter(instructor=user, status=Course.Status.PUBLISHED).count(),
+                "students": Enrollment.objects.filter(course__instructor=user).values("student").distinct().count(),
+            }
         return Response({
             "user": {"display_name": user.display_name, "role": user.role},
             "stats": {
@@ -256,4 +285,6 @@ class DashboardView(APIView):
             "courses": courses,
             "weekly_activity": weekly,
             "recent_conversations": [{"id": c.id, "title": c.title, "updated_at": c.updated_at} for c in convos],
+            "certificates": CertificateSerializer(Certificate.objects.filter(student=user), many=True).data,
+            "teaching": teaching,
         })

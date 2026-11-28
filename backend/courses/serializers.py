@@ -1,6 +1,6 @@
 from rest_framework import serializers
 
-from .models import Category, Course, Enrollment, Lesson, LessonProgress, Module
+from .models import Category, Certificate, Course, Enrollment, Lesson, LessonProgress, Module
 
 
 class CategorySerializer(serializers.ModelSerializer):
@@ -15,6 +15,33 @@ class CategorySerializer(serializers.ModelSerializer):
 class InstructorSerializer(serializers.Serializer):
     id = serializers.IntegerField()
     display_name = serializers.CharField()
+
+
+class TutorInfoSerializer(InstructorSerializer):
+    """Instructor card on a course page: profile plus teaching record."""
+
+    expertise = serializers.SerializerMethodField()
+    bio = serializers.SerializerMethodField()
+    course_count = serializers.SerializerMethodField()
+    student_count = serializers.SerializerMethodField()
+
+    def _profile(self, user):
+        return getattr(user, "tutor_profile", None)
+
+    def get_expertise(self, user):
+        profile = self._profile(user)
+        return profile.expertise if profile else ""
+
+    def get_bio(self, user):
+        profile = self._profile(user)
+        return profile.bio if profile else ""
+
+    def get_course_count(self, user):
+        return user.courses_taught.filter(status=Course.Status.PUBLISHED).count()
+
+    def get_student_count(self, user):
+        """Distinct students enrolled across all of this tutor's courses so far."""
+        return Enrollment.objects.filter(course__instructor=user).values("student").distinct().count()
 
 
 class LessonSerializer(serializers.ModelSerializer):
@@ -75,9 +102,27 @@ class CourseListSerializer(serializers.ModelSerializer):
 
 class CourseDetailSerializer(CourseListSerializer):
     modules = ModuleSerializer(many=True, read_only=True)
+    instructor = TutorInfoSerializer(read_only=True)
+    certificate = serializers.SerializerMethodField()
 
     class Meta(CourseListSerializer.Meta):
-        fields = CourseListSerializer.Meta.fields + ["modules"]
+        fields = CourseListSerializer.Meta.fields + ["modules", "certificate"]
+
+    def get_certificate(self, obj):
+        """The current user's certificate code for this course, once earned."""
+        request = self.context.get("request")
+        if not request or not request.user.is_authenticated:
+            return None
+        return Certificate.objects.filter(student=request.user, course=obj).values_list("code", flat=True).first()
+
+
+class CertificateSerializer(serializers.ModelSerializer):
+    class Meta:
+        model = Certificate
+        fields = [
+            "code", "course", "student_name", "course_title", "instructor_name",
+            "class_hours", "duration_weeks", "issued_at",
+        ]
 
 
 class PublicCourseSerializer(serializers.ModelSerializer):

@@ -71,6 +71,7 @@ export default function Topbar({ crumbs, sidebarCollapsed, onExpandSidebar, onOp
                 <p className="truncate text-xs capitalize text-slate-500">{user?.role} · {user?.email}</p>
               </div>
               <Link role="menuitem" to="/settings" className="block rounded-lg px-3 py-2 text-sm hover:bg-slate-50 dark:hover:bg-white/5" onClick={() => setMenuOpen(false)}>Profile &amp; settings</Link>
+              <Link role="menuitem" to="/about" className="block rounded-lg px-3 py-2 text-sm hover:bg-slate-50 dark:hover:bg-white/5" onClick={() => setMenuOpen(false)}>About EduMind &amp; FAQ</Link>
               <button role="menuitem" className="w-full rounded-lg px-3 py-2 text-left text-sm text-red-600 hover:bg-red-50 dark:hover:bg-red-500/10" onClick={async () => { await logout(); navigate("/login"); }}>Log out</button>
             </div>
           )}

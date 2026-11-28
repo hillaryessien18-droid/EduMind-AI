@@ -21,6 +21,23 @@ export interface Category {
 export interface Instructor {
   id: number;
   display_name: string;
+  /** The fields below come with a single course's details only. */
+  expertise?: string;
+  bio?: string;
+  course_count?: number;
+  /** Distinct students across all of the tutor's courses so far. */
+  student_count?: number;
+}
+
+export interface Certificate {
+  code: string;
+  course: number | null;
+  student_name: string;
+  course_title: string;
+  instructor_name: string;
+  class_hours: number | null;
+  duration_weeks: number | null;
+  issued_at: string;
 }
 
 export interface Lesson {
@@ -63,6 +80,8 @@ export interface Course {
   is_enrolled: boolean;
   created_at: string;
   modules?: Module[];
+  /** The current user's certificate code, once they've completed every lesson (course details only). */
+  certificate?: string | null;
 }
 
 /** Card-level course info the public catalog shows to visitors. */
@@ -116,4 +135,7 @@ export interface Dashboard {
   courses: { id: number; title: string; completed_lessons: number; total_lessons: number; percent: number }[];
   weekly_activity: { date: string; minutes: number }[];
   recent_conversations: { id: number; title: string; updated_at: string }[];
+  certificates: Certificate[];
+  /** Tutors and admins only. */
+  teaching: { courses: number; students: number } | null;
 }

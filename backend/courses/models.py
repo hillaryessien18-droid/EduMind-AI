@@ -1,3 +1,4 @@
+import secrets
 from decimal import Decimal
 
 from django.conf import settings
@@ -133,3 +134,46 @@ class LessonProgress(models.Model):
     class Meta:
         constraints = [models.UniqueConstraint(fields=["student", "lesson"], name="unique_lesson_progress")]
         indexes = [models.Index(fields=["student", "completed"])]
+
+
+def certificate_code() -> str:
+    return f"EDM-{secrets.token_hex(4).upper()}"
+
+
+class Certificate(models.Model):
+    """Issued once a student completes every lesson of a course. Names are copied in so the
+    certificate stays valid and readable even if the course or accounts change later."""
+
+    student = models.ForeignKey(settings.AUTH_USER_MODEL, on_delete=models.CASCADE, related_name="certificates")
+    course = models.ForeignKey(Course, on_delete=models.SET_NULL, null=True, related_name="certificates")
+    code = models.CharField(max_length=20, unique=True, default=certificate_code, editable=False)
+    student_name = models.CharField(max_length=160)
+    course_title = models.CharField(max_length=160)
+    instructor_name = models.CharField(max_length=160)
+    class_hours = models.PositiveSmallIntegerField(null=True, blank=True)
+    duration_weeks = models.PositiveSmallIntegerField(null=True, blank=True)
+    issued_at = models.DateTimeField(auto_now_add=True)
+
+    class Meta:
+        ordering = ["-issued_at"]
+        constraints = [models.UniqueConstraint(fields=["student", "course"], name="unique_certificate")]
+
+    @classmethod
+    def issue_if_complete(cls, student, course):
+        """Return the student's certificate for the course, issuing it if every lesson is now complete."""
+        total = Lesson.objects.filter(module__course=course).count()
+        done = LessonProgress.objects.filter(student=student, lesson__module__course=course, completed=True).count()
+        if not total or done < total:
+            return cls.objects.filter(student=student, course=course).first()
+        cert, _ = cls.objects.get_or_create(
+            student=student, course=course,
+            defaults={
+                "student_name": student.display_name, "course_title": course.title,
+                "instructor_name": course.instructor.display_name,
+                "class_hours": course.class_hours, "duration_weeks": course.duration_weeks,
+            },
+        )
+        return cert
+
+    def __str__(self):
+        return f"{self.code} {self.course_title} ({self.student_name})"

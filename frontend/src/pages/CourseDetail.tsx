@@ -1,9 +1,10 @@
-import { BookOpen, CheckCircle2, Circle, Clock, Users } from "lucide-react";
+import { Award, BookOpen, CheckCircle2, Circle, Clock, Users } from "lucide-react";
 import { useCallback, useEffect, useState } from "react";
 import ReactMarkdown from "react-markdown";
 import { Link, useParams } from "react-router-dom";
 import CourseCover from "../components/courses/CourseCover";
 import CourseSchedule from "../components/courses/CourseSchedule";
+import TutorCard from "../components/courses/TutorCard";
 import { ErrorState, Spinner, Toast } from "../components/ui/States";
 import { api, errorMessage } from "../lib/api";
 import { categoryStyle, formatPrice } from "../lib/format";
@@ -33,8 +34,10 @@ export default function CourseDetail() {
 
   const complete = async (lesson: Lesson) => {
     try {
-      await api.post(`/lessons/${lesson.id}/complete/`, { time_spent_seconds: Math.round((Date.now() - openedAt) / 1000) });
-      setToast("Lesson marked complete.");
+      const { data } = await api.post<{ certificate: string | null }>(
+        `/lessons/${lesson.id}/complete/`, { time_spent_seconds: Math.round((Date.now() - openedAt) / 1000) },
+      );
+      setToast(data.certificate && !course?.certificate ? "Course complete! Your certificate is ready." : "Lesson marked complete.");
       setActive({ ...lesson, completed: true });
       load();
     } catch (e) { setToast(errorMessage(e)); }
@@ -74,6 +77,23 @@ export default function CourseDetail() {
           </div>
         </div>
       </div>
+
+      {course.certificate && (
+        <div className="flex flex-wrap items-center gap-4 rounded-2xl border border-amber-200 bg-amber-50 p-5 dark:border-amber-500/30 dark:bg-amber-500/10">
+          <span className="grid h-11 w-11 place-items-center rounded-xl bg-amber-100 text-amber-600 dark:bg-amber-500/20"><Award className="h-6 w-6" aria-hidden /></span>
+          <div className="flex-1">
+            <p className="font-semibold text-slate-900 dark:text-white">You've completed this course</p>
+            <p className="text-sm text-slate-600 dark:text-slate-300">Your certificate of completion is ready to view, print or share.</p>
+          </div>
+          <Link to={`/certificates/${course.certificate}`} className="btn-primary">View certificate</Link>
+        </div>
+      )}
+      {course.is_enrolled && !course.certificate && lessons.length > 0 && (
+        <p className="flex items-center gap-2 text-sm text-slate-500">
+          <Award className="h-4 w-4 text-amber-500" aria-hidden />
+          Complete all {lessons.length} lessons to earn your certificate of completion ({lessons.length - done} to go).
+        </p>
+      )}
 
       <div className="grid gap-4 lg:grid-cols-3">
         <aside className="card p-4">
@@ -121,6 +141,7 @@ export default function CourseDetail() {
           )}
         </section>
       </div>
+      <TutorCard tutor={course.instructor} />
       {toast && <Toast message={toast} onClose={() => setToast("")} />}
     </div>
   );

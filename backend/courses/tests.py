@@ -1,9 +1,9 @@
 from django.urls import reverse
 from rest_framework.test import APITestCase
 
-from accounts.models import User
+from accounts.models import TutorProfile, User
 
-from .models import Category, Course, Enrollment, Lesson, Module
+from .models import Category, Certificate, Course, Enrollment, Lesson, Module
 
 
 class CourseTests(APITestCase):
@@ -77,3 +77,60 @@ class CourseTests(APITestCase):
         res = self.client.post(reverse("lesson-complete", args=[self.lesson.id]))
         self.assertEqual(res.status_code, 403)
         self.assertFalse(Enrollment.objects.exists())
+
+
+class CertificateAndTutorTests(APITestCase):
+    def setUp(self):
+        self.tutor = User.objects.create_user(email="t@example.com", password="x", role="tutor", first_name="Tia", last_name="Tutor")
+        TutorProfile.objects.create(user=self.tutor, expertise="Design", bio="Teaches design.")
+        self.student = User.objects.create_user(email="s@example.com", password="x", first_name="Sam", last_name="Student")
+        self.course = Course.objects.create(title="Pub", instructor=self.tutor, status="published", class_hours=10, duration_weeks=4)
+        module = Module.objects.create(course=self.course, title="M1")
+        self.lessons = [Lesson.objects.create(module=module, title=f"L{i}", order=i) for i in range(2)]
+        Enrollment.objects.create(student=self.student, course=self.course)
+
+    def complete(self, lesson):
+        return self.client.post(reverse("lesson-complete", args=[lesson.id])).data
+
+    def test_certificate_issued_only_after_last_lesson(self):
+        self.client.force_authenticate(self.student)
+        self.assertIsNone(self.complete(self.lessons[0])["certificate"])
+        code = self.complete(self.lessons[1])["certificate"]
+        self.assertTrue(code.startswith("EDM-"))
+        # Completing again returns the same certificate rather than issuing another.
+        self.assertEqual(self.complete(self.lessons[1])["certificate"], code)
+        self.assertEqual(Certificate.objects.count(), 1)
+        cert = Certificate.objects.get()
+        self.assertEqual((cert.student_name, cert.course_title, cert.instructor_name, cert.class_hours), ("Sam Student", "Pub", "Tia Tutor", 10))
+        detail = self.client.get(reverse("course-detail", args=[self.course.id])).data
+        self.assertEqual(detail["certificate"], code)
+        self.assertEqual([c["code"] for c in self.client.get(reverse("certificate-list")).data], [code])
+
+    def test_anyone_can_verify_a_certificate_by_code(self):
+        cert = Certificate.objects.create(student=self.student, course=self.course, student_name="Sam Student",
+                                          course_title="Pub", instructor_name="Tia Tutor")
+        res = self.client.get(reverse("certificate-verify", args=[cert.code.lower()]))
+        self.assertEqual(res.status_code, 200)
+        self.assertEqual(res.data["student_name"], "Sam Student")
+        self.assertEqual(self.client.get(reverse("certificate-verify", args=["EDM-NOPE"])).status_code, 404)
+
+    def test_certificate_list_is_private(self):
+        self.assertEqual(self.client.get(reverse("certificate-list")).status_code, 401)
+
+    def test_course_page_shows_tutor_profile_and_students_taught(self):
+        other = Course.objects.create(title="Other", instructor=self.tutor, status="published")
+        second = User.objects.create_user(email="s2@example.com", password="x")
+        Enrollment.objects.create(student=second, course=other)
+        Enrollment.objects.create(student=self.student, course=other)  # same student twice counts once
+        self.client.force_authenticate(self.student)
+        tutor = self.client.get(reverse("course-detail", args=[self.course.id])).data["instructor"]
+        self.assertEqual(tutor["expertise"], "Design")
+        self.assertEqual(tutor["bio"], "Teaches design.")
+        self.assertEqual(tutor["course_count"], 2)
+        self.assertEqual(tutor["student_count"], 2)
+
+    def test_tutor_dashboard_shows_students_taught(self):
+        self.client.force_authenticate(self.tutor)
+        self.assertEqual(self.client.get(reverse("dashboard")).data["teaching"], {"courses": 1, "students": 1})
+        self.client.force_authenticate(self.student)
+        self.assertIsNone(self.client.get(reverse("dashboard")).data["teaching"])
