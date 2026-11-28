@@ -8,7 +8,7 @@ const course: Course = {
   category: { id: 1, name: "Design", slug: "design", color: "orange" },
   instructor: { id: 2, display_name: "Tony Stark" }, thumbnail: null, level: "beginner",
   status: "published", price: "50.00", original_price: "100.00", discount_percent: 50,
-  lesson_count: 6, student_count: 3, is_enrolled: false, created_at: "2026-11-18T00:00:00Z",
+  class_hours: 24, duration_weeks: 6, lesson_count: 6, student_count: 3, is_enrolled: false, created_at: "2026-11-18T00:00:00Z",
 };
 
 describe("CourseCard", () => {

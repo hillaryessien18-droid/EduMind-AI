@@ -1,8 +1,9 @@
-import { CheckCircle2, Circle, Clock, Users } from "lucide-react";
+import { BookOpen, CheckCircle2, Circle, Clock, Users } from "lucide-react";
 import { useCallback, useEffect, useState } from "react";
 import ReactMarkdown from "react-markdown";
 import { Link, useParams } from "react-router-dom";
 import CourseCover from "../components/courses/CourseCover";
+import CourseSchedule from "../components/courses/CourseSchedule";
 import { ErrorState, Spinner, Toast } from "../components/ui/States";
 import { api, errorMessage } from "../lib/api";
 import { categoryStyle, formatPrice } from "../lib/format";
@@ -44,6 +45,7 @@ export default function CourseDetail() {
 
   const lessons = course.modules?.flatMap((m) => m.lessons) ?? [];
   const done = lessons.filter((l) => l.completed).length;
+  const selfPacedMinutes = lessons.reduce((sum, l) => sum + l.estimated_minutes, 0);
 
   return (
     <div className="space-y-6">
@@ -59,6 +61,7 @@ export default function CourseDetail() {
             <span className="capitalize">{course.level}</span>
             <span className="text-lg font-semibold text-slate-900 dark:text-white">{formatPrice(course.price)}</span>
           </div>
+          <CourseSchedule course={course} className="mt-3 text-sm text-slate-600 dark:text-slate-300" />
           <div className="mt-5 flex gap-2">
             {course.is_enrolled ? (
               <span className="btn-soft">Enrolled · {done}/{lessons.length} lessons done</span>
@@ -74,11 +77,17 @@ export default function CourseDetail() {
 
       <div className="grid gap-4 lg:grid-cols-3">
         <aside className="card p-4">
-          <h2 className="mb-3 font-semibold">Curriculum</h2>
+          <h2 className="font-semibold">Course outline</h2>
+          {lessons.length > 0 && (
+            <p className="mb-3 mt-1 flex flex-wrap items-center gap-x-3 text-xs text-slate-500">
+              <span className="flex items-center gap-1"><BookOpen className="h-3.5 w-3.5" aria-hidden />{course.modules?.length} modules · {lessons.length} lessons</span>
+              <span className="flex items-center gap-1"><Clock className="h-3.5 w-3.5" aria-hidden />{Math.round(selfPacedMinutes / 6) / 10} hrs of self-paced study</span>
+            </p>
+          )}
           {(course.modules ?? []).length === 0 && <p className="text-sm text-slate-500">No modules yet.</p>}
           {course.modules?.map((m) => (
             <div key={m.id} className="mb-4">
-              <p className="mb-1 text-xs font-semibold uppercase tracking-wide text-slate-400">{m.title}</p>
+              <p className="mb-1 text-xs font-semibold uppercase tracking-wide text-slate-400">Module {m.order}: {m.title}</p>
               <ul>
                 {m.lessons.map((l) => (
                   <li key={l.id}>

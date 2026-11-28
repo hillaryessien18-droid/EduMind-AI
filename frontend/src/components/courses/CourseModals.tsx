@@ -9,7 +9,8 @@ export function CreateCourseModal({ categories, onClose, onCreated }: {
   categories: Category[]; onClose: () => void; onCreated: (c: Course) => void;
 }) {
   const [form, setForm] = useState({
-    title: "", description: "", category_id: "", level: "beginner", price: "0", original_price: "", status: "draft",
+    title: "", description: "", category_id: "", level: "beginner", price: "0", original_price: "",
+    class_hours: "", duration_weeks: "", status: "draft",
   });
   const [thumbnail, setThumbnail] = useState<File | null>(null);
   const [error, setError] = useState("");
@@ -69,6 +70,12 @@ export function CreateCourseModal({ categories, onClose, onCreated }: {
           </label>
           <label className="block text-sm font-medium">Original price
             <input type="number" min="0" step="0.01" placeholder="Optional" className="input mt-1" value={form.original_price} onChange={set("original_price")} />
+          </label>
+          <label className="block text-sm font-medium">Live class hours
+            <input type="number" min="0" max="1000" step="1" placeholder="e.g. 24" className="input mt-1" value={form.class_hours} onChange={set("class_hours")} />
+          </label>
+          <label className="block text-sm font-medium">Duration (weeks)
+            <input type="number" min="1" max="104" step="1" placeholder="e.g. 6" className="input mt-1" value={form.duration_weeks} onChange={set("duration_weeks")} />
           </label>
         </div>
         <label className="block text-sm font-medium">Cover image <span className="font-normal text-slate-400">(JPEG/PNG/WebP, max 5 MB)</span>

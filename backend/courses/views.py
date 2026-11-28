@@ -141,7 +141,7 @@ class PublicCatalogView(APIView):
         return Response({
             "total_courses": qs.count(),
             "total_categories": qs.exclude(category=None).values("category").distinct().count(),
-            "results": PublicCourseSerializer(preview, many=True).data,
+            "results": PublicCourseSerializer(preview, many=True, context={"request": request}).data,
         })
 
 

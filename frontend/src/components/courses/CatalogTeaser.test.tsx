@@ -12,7 +12,7 @@ const catalog: PublicCatalog = {
     id: 1, title: "Introduction to UI/UX Design",
     category: { id: 1, name: "Design", slug: "design", color: "orange" },
     instructor: { id: 2, display_name: "Tony Stark" }, thumbnail: null, level: "beginner",
-    price: "50.00", original_price: "100.00", discount_percent: 50, lesson_count: 6, student_count: 3,
+    price: "50.00", original_price: "100.00", discount_percent: 50, class_hours: 24, duration_weeks: 6, lesson_count: 6, student_count: 3,
   }],
 };
 
@@ -26,6 +26,8 @@ describe("CatalogTeaser", () => {
     renderTeaser();
     expect(await screen.findByText("Introduction to UI/UX Design")).toBeInTheDocument();
     expect(screen.getByText("8 courses across 3 categories")).toBeInTheDocument();
+    expect(screen.getByText("24 hrs of live classes")).toBeInTheDocument();
+    expect(screen.getByText("6 weeks (~1.5 months)")).toBeInTheDocument();
     expect(screen.getByRole("link", { name: /Introduction to UI\/UX Design/ })).toHaveAttribute("href", "/register");
     expect(screen.getByRole("link", { name: "Sign up to see all 8" })).toHaveAttribute("href", "/register");
   });

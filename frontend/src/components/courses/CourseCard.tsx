@@ -4,6 +4,7 @@ import { Link } from "react-router-dom";
 import { categoryStyle, formatPrice } from "../../lib/format";
 import type { Course } from "../../lib/types";
 import CourseCover from "./CourseCover";
+import CourseSchedule from "./CourseSchedule";
 
 export interface CardAction { label: string; onClick: () => void; danger?: boolean }
 
@@ -62,6 +63,7 @@ export default function CourseCard({ course, actions }: { course: Course; action
         <h3 className="mt-2 line-clamp-2 min-h-[2.75rem] text-[17px] font-semibold leading-snug text-slate-900 dark:text-white">
           {course.title}
         </h3>
+        <CourseSchedule course={course} className="mt-2 text-xs text-slate-500" />
 
         <div className="mt-auto flex items-end justify-between gap-2 pt-6">
           <p className="truncate text-xs text-slate-500">

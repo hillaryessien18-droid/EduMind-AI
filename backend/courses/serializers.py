@@ -55,7 +55,7 @@ class CourseListSerializer(serializers.ModelSerializer):
         fields = [
             "id", "title", "slug", "description", "category", "category_id", "instructor",
             "thumbnail", "level", "status", "price", "original_price", "discount_percent",
-            "lesson_count", "student_count", "is_enrolled", "created_at",
+            "class_hours", "duration_weeks", "lesson_count", "student_count", "is_enrolled", "created_at",
         ]
         read_only_fields = ["slug", "created_at"]
 
@@ -93,7 +93,7 @@ class PublicCourseSerializer(serializers.ModelSerializer):
         model = Course
         fields = [
             "id", "title", "category", "instructor", "thumbnail", "level", "price",
-            "original_price", "discount_percent", "lesson_count", "student_count",
+            "original_price", "discount_percent", "class_hours", "duration_weeks", "lesson_count", "student_count",
         ]
 
 

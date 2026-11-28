@@ -4,6 +4,14 @@ export function formatPrice(value: string | number | null | undefined): string {
   return `$${n % 1 === 0 ? n.toFixed(0) : n.toFixed(2)}`;
 }
 
+/** "6 weeks (~1.5 months)": months rounded to the nearest half month. */
+export function formatDuration(weeks: number): string {
+  const label = `${weeks} ${weeks === 1 ? "week" : "weeks"}`;
+  const months = Math.round(((weeks * 7) / 30.44) * 2) / 2;
+  if (months < 1) return label;
+  return `${label} (~${months} ${months === 1 ? "month" : "months"})`;
+}
+
 export function initials(name: string): string {
   return name.split(/\s+/).filter(Boolean).slice(0, 2).map((p) => p[0]!.toUpperCase()).join("");
 }

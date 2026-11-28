@@ -54,6 +54,10 @@ export interface Course {
   price: string;
   original_price: string | null;
   discount_percent: number;
+  /** Total hours of live online classes. */
+  class_hours: number | null;
+  /** Weeks needed to complete the course. */
+  duration_weeks: number | null;
   lesson_count: number;
   student_count: number;
   is_enrolled: boolean;
@@ -65,7 +69,7 @@ export interface Course {
 export type PublicCourse = Pick<
   Course,
   "id" | "title" | "category" | "instructor" | "thumbnail" | "level" | "price"
-  | "original_price" | "discount_percent" | "lesson_count" | "student_count"
+  | "original_price" | "discount_percent" | "class_hours" | "duration_weeks" | "lesson_count" | "student_count"
 >;
 
 export interface PublicCatalog {

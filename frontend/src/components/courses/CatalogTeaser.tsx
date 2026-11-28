@@ -5,6 +5,7 @@ import { api } from "../../lib/api";
 import { categoryStyle, formatPrice } from "../../lib/format";
 import type { PublicCatalog, PublicCourse } from "../../lib/types";
 import CourseCover from "./CourseCover";
+import CourseSchedule from "./CourseSchedule";
 
 function TeaserCard({ course }: { course: PublicCourse }) {
   const style = categoryStyle(course.category?.color);
@@ -24,6 +25,7 @@ function TeaserCard({ course }: { course: PublicCourse }) {
         <p className="mt-1 truncate text-xs text-slate-500">
           By <span className="font-semibold text-slate-800 dark:text-slate-200">{course.instructor.display_name}</span>
         </p>
+        <CourseSchedule course={course} className="mt-2 text-xs text-slate-500" />
         <div className="mt-auto flex items-end justify-between gap-2 pt-5">
           <div className="flex gap-3 text-xs text-slate-500">
             <span className="flex items-center gap-1"><BookOpen className="h-3.5 w-3.5" aria-hidden />{course.lesson_count} lessons</span>
