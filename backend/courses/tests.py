@@ -165,3 +165,32 @@ class LessonAccessTests(APITestCase):
         Enrollment.objects.create(student=self.student, course=self.course)
         data = self.lesson_data(self.student)
         self.assertEqual((data["content"], data["locked"]), ("Secret sauce", False))
+
+
+class SeedAssessmentsTests(APITestCase):
+    def test_every_demo_course_gets_a_gradable_quiz_and_timed_test_once(self):
+        from courses.demo_content.assessments import ASSESSMENTS
+        from courses.management.commands.seed_demo import Command
+        from quizzes.grading import grade_attempt
+        from quizzes.models import Quiz
+
+        tutor = User.objects.create_user(email="t@example.com", password="x", role="tutor")
+        course = Course.objects.create(title="Python Programming from Scratch", instructor=tutor, status="published")
+        Lesson.objects.create(module=Module.objects.create(course=course, title="Python Basics", order=1), title="L1")
+
+        Command().seed_assessments()
+        Command().seed_assessments()  # Re-running doesn't duplicate.
+        quiz, test = Quiz.objects.get(kind="quiz"), Quiz.objects.get(kind="test")
+        self.assertEqual(quiz.title, "Quick check: Python Basics")
+        self.assertEqual(quiz.lesson.title, "L1")
+        self.assertEqual(test.time_limit_minutes, 15)
+        self.assertEqual(test.questions.count(), len(ASSESSMENTS[course.title]["test"]))
+
+        # Answering every question with its correct answer scores 100%.
+        for q in (quiz, test):
+            responses = {}
+            for question in q.questions.prefetch_related("answers"):
+                right = next(a for a in question.answers.all() if a.is_correct)
+                responses[str(question.id)] = right.text if question.type == "short" else right.id
+            score, max_score, _ = grade_attempt(q, responses)
+            self.assertEqual(score, max_score)
