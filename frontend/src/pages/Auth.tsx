@@ -1,6 +1,7 @@
 import { useState, type FormEvent, type ReactNode } from "react";
 import { Link, Navigate, useLocation, useNavigate } from "react-router-dom";
 import Logo from "../components/layout/Logo";
+import PasswordInput from "../components/ui/PasswordInput";
 import { ErrorState } from "../components/ui/States";
 import { useAuth } from "../context/AuthContext";
 import { errorMessage } from "../lib/api";
@@ -36,7 +37,7 @@ export function Login() {
   const [password, setPassword] = useState("");
   const [error, setError] = useState("");
   const [busy, setBusy] = useState(false);
-  const from = (location.state as { from?: string } | null)?.from ?? "/courses";
+  const from = (location.state as { from?: string } | null)?.from ?? "/dashboard";
 
   if (user) return <Navigate to={from} replace />;
 
@@ -62,7 +63,7 @@ export function Login() {
           <input type="email" required autoComplete="email" className="input mt-1" value={email} onChange={(e) => setEmail(e.target.value)} />
         </label>
         <label className="block text-sm font-medium">Password
-          <input type="password" required autoComplete="current-password" className="input mt-1" value={password} onChange={(e) => setPassword(e.target.value)} />
+          <PasswordInput required autoComplete="current-password" reveal={!!error} value={password} onChange={(e) => setPassword(e.target.value)} />
         </label>
         <button className="btn-primary h-11 w-full" disabled={busy}>{busy ? "Signing in…" : "Sign in"}</button>
       </form>
@@ -77,7 +78,7 @@ export function Register() {
   const [error, setError] = useState("");
   const [busy, setBusy] = useState(false);
 
-  if (user) return <Navigate to="/courses" replace />;
+  if (user) return <Navigate to="/dashboard" replace />;
 
   const submit = async (e: FormEvent) => {
     e.preventDefault();
@@ -85,7 +86,7 @@ export function Register() {
     setError("");
     try {
       await register(form);
-      navigate("/courses", { replace: true });
+      navigate("/dashboard", { replace: true });
     } catch (err) {
       setError(errorMessage(err));
     } finally {
@@ -109,8 +110,9 @@ export function Register() {
           <input type="email" required autoComplete="email" className="input mt-1" value={form.email} onChange={(e) => setForm({ ...form, email: e.target.value })} />
         </label>
         <label className="block text-sm font-medium">Password
-          <input type="password" required minLength={8} autoComplete="new-password" className="input mt-1" value={form.password} onChange={(e) => setForm({ ...form, password: e.target.value })} />
+          <PasswordInput required minLength={8} autoComplete="new-password" reveal={!!error} value={form.password} onChange={(e) => setForm({ ...form, password: e.target.value })} />
         </label>
+        <p className="-mt-2 text-xs text-slate-500">At least 8 characters; avoid common or all-number passwords.</p>
         <fieldset>
           <legend className="text-sm font-medium">I want to</legend>
           <div className="mt-1 grid grid-cols-2 gap-2">
