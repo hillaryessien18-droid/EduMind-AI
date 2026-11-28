@@ -81,8 +81,10 @@ TEMPLATES = [
 WSGI_APPLICATION = "edumind.wsgi.application"
 
 DATABASES = {
-    "default": dj_database_url.config(
-        default=f"sqlite:///{BASE_DIR / 'db.sqlite3'}",
+    # An empty DATABASE_URL (as in .env.example) means local SQLite; dj_database_url.config()
+    # would treat "" as set and return an empty config.
+    "default": dj_database_url.parse(
+        os.getenv("DATABASE_URL") or f"sqlite:///{BASE_DIR / 'db.sqlite3'}",
         conn_max_age=600,
     )
 }
