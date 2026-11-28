@@ -61,6 +61,19 @@ export interface Course {
   modules?: Module[];
 }
 
+/** Card-level course info the public catalog shows to visitors. */
+export type PublicCourse = Pick<
+  Course,
+  "id" | "title" | "category" | "instructor" | "thumbnail" | "level" | "price"
+  | "original_price" | "discount_percent" | "lesson_count" | "student_count"
+>;
+
+export interface PublicCatalog {
+  total_courses: number;
+  total_categories: number;
+  results: PublicCourse[];
+}
+
 export interface Paginated<T> {
   count: number;
   next: string | null;

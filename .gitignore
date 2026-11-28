@@ -12,6 +12,7 @@ htmlcov/
 # Node
 node_modules/
 frontend/dist/
+*.tsbuildinfo
 *.log
 
 # Env & editors

@@ -1,5 +1,6 @@
 import { BarChart3, Bot, BookOpen, CheckCircle2 } from "lucide-react";
 import { Link } from "react-router-dom";
+import CatalogTeaser from "../components/courses/CatalogTeaser";
 import Logo from "../components/layout/Logo";
 
 const features = [
@@ -30,6 +31,7 @@ export default function Landing() {
           <Link to="/login" className="btn-soft h-12 px-6 text-base">I have an account</Link>
         </div>
       </section>
+      <CatalogTeaser />
       <section className="mx-auto grid max-w-6xl gap-4 px-6 pb-24 sm:grid-cols-2 lg:grid-cols-4">
         {features.map(({ icon: Icon, title, text }) => (
           <div key={title} className="card p-6">

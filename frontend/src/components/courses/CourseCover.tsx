@@ -8,7 +8,7 @@ const ICONS: Record<string, typeof BookOpen> = {
 };
 
 /** Uses the uploaded thumbnail, or a generated cover in the category's colours. */
-export default function CourseCover({ course, className = "h-[138px]" }: { course: Course; className?: string }) {
+export default function CourseCover({ course, className = "h-[138px]" }: { course: Pick<Course, "thumbnail" | "category" | "level">; className?: string }) {
   if (course.thumbnail) {
     return <img src={course.thumbnail} alt="" className={`w-full object-cover ${className}`} loading="lazy" />;
   }
