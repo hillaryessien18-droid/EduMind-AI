@@ -5,7 +5,7 @@ from django.utils import timezone
 from rest_framework import status, viewsets
 from rest_framework.decorators import action
 from rest_framework.exceptions import PermissionDenied
-from rest_framework.permissions import IsAuthenticated
+from rest_framework.permissions import AllowAny, IsAuthenticated
 from rest_framework.response import Response
 from rest_framework.views import APIView
 
@@ -20,6 +20,7 @@ from .serializers import (
     InstructorSerializer,
     LessonSerializer,
     ModuleSerializer,
+    PublicCourseSerializer,
 )
 
 
@@ -116,6 +117,32 @@ class CourseViewSet(viewsets.ModelViewSet):
         ids = visible_courses(request.user).values_list("instructor_id", flat=True).distinct()
         authors = User.objects.filter(id__in=ids).order_by("first_name")
         return Response(InstructorSerializer(authors, many=True).data)
+
+
+class PublicCatalogView(APIView):
+    """Landing-page teaser: a few published courses for visitors. The full catalog
+    and course details stay behind registration."""
+
+    PREVIEW_SIZE = 6
+    permission_classes = [AllowAny]
+    # Ignore tokens so a stale one can't turn a public read into a 401.
+    authentication_classes = []
+
+    def get(self, request):
+        qs = Course.objects.filter(status=Course.Status.PUBLISHED)
+        preview = (
+            qs.select_related("category", "instructor")
+            .annotate(
+                lesson_count=Count("modules__lessons", distinct=True),
+                student_count=Count("enrollments", distinct=True),
+            )
+            .order_by("-student_count", "-created_at")[: self.PREVIEW_SIZE]
+        )
+        return Response({
+            "total_courses": qs.count(),
+            "total_categories": qs.exclude(category=None).values("category").distinct().count(),
+            "results": PublicCourseSerializer(preview, many=True).data,
+        })
 
 
 class ModuleViewSet(viewsets.ModelViewSet):

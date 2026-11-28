@@ -80,6 +80,23 @@ class CourseDetailSerializer(CourseListSerializer):
         fields = CourseListSerializer.Meta.fields + ["modules"]
 
 
+class PublicCourseSerializer(serializers.ModelSerializer):
+    """Card-level teaser for visitors: no description, syllabus or lesson content."""
+
+    category = CategorySerializer(read_only=True)
+    instructor = InstructorSerializer(read_only=True)
+    discount_percent = serializers.IntegerField(read_only=True)
+    lesson_count = serializers.IntegerField(read_only=True)
+    student_count = serializers.IntegerField(read_only=True)
+
+    class Meta:
+        model = Course
+        fields = [
+            "id", "title", "category", "instructor", "thumbnail", "level", "price",
+            "original_price", "discount_percent", "lesson_count", "student_count",
+        ]
+
+
 class EnrollmentSerializer(serializers.ModelSerializer):
     class Meta:
         model = Enrollment

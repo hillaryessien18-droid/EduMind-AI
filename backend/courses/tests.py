@@ -26,6 +26,18 @@ class CourseTests(APITestCase):
         self.assertEqual(titles, ["Pub"])
         self.assertEqual(res.data["results"][0]["discount_percent"], 50)
 
+    def test_visitor_sees_teaser_of_published_courses_only(self):
+        res = self.client.get(reverse("catalog"))
+        self.assertEqual(res.status_code, 200)
+        self.assertEqual(res.data["total_courses"], 1)
+        self.assertEqual([c["title"] for c in res.data["results"]], ["Pub"])
+        self.assertNotIn("description", res.data["results"][0])
+        self.assertNotIn("modules", res.data["results"][0])
+
+    def test_visitor_cannot_use_private_course_api(self):
+        self.assertEqual(self.client.get(reverse("course-list")).status_code, 401)
+        self.assertEqual(self.client.get(reverse("course-detail", args=[self.published.id])).status_code, 401)
+
     def test_student_cannot_create_course(self):
         self.client.force_authenticate(self.student)
         res = self.client.post(reverse("course-list"), {"title": "Nope"})
