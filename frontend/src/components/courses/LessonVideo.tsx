@@ -10,7 +10,9 @@ export default function LessonVideo({ videoId, title }: Readonly<{ videoId: stri
         <iframe
           key={videoId}
           className="absolute inset-0 h-full w-full"
-          src={`https://www.youtube-nocookie.com/embed/${videoId}?${params}`}
+          // youtube.com rather than youtube-nocookie.com: the privacy domain ignores the viewer's
+          // YouTube sign-in, so its "confirm you're not a bot" check can block playback.
+          src={`https://www.youtube.com/embed/${videoId}?${params}`}
           title={`Video: ${title}`}
           loading="lazy"
           // YouTube refuses to play embeds that send no referrer ("Error 153").
