@@ -1,6 +1,6 @@
-"""Thin wrapper around the AI provider: a free OpenAI-compatible API (Groq by default) or Claude.
+"""Thin wrapper around the AI provider: a free OpenAI-compatible API (Mistral by default) or Claude.
 
-* The API key stays on the server (settings.GROQ_API_KEY or settings.ANTHROPIC_API_KEY).
+* The API key stays on the server (settings.AI_API_KEY or settings.ANTHROPIC_API_KEY).
 * Timeouts and retries are configured on the client.
 * Every call is logged to AIUsageLog with token counts and an estimated cost.
 """
@@ -41,7 +41,7 @@ def is_anthropic() -> bool:
 
 
 def current_model() -> str:
-    return settings.ANTHROPIC_MODEL if is_anthropic() else settings.GROQ_MODEL
+    return settings.ANTHROPIC_MODEL if is_anthropic() else settings.AI_MODEL
 
 
 def get_client():
@@ -52,15 +52,19 @@ def get_client():
 
         return Anthropic(
             api_key=settings.ANTHROPIC_API_KEY,
-            timeout=settings.ANTHROPIC_TIMEOUT_SECONDS,
-            max_retries=settings.ANTHROPIC_MAX_RETRIES,
+            timeout=settings.AI_TIMEOUT_SECONDS,
+            max_retries=settings.AI_MAX_RETRIES,
         )
-    if not settings.GROQ_API_KEY:
-        raise AIUnavailable("The AI tutor isn't configured yet: set GROQ_API_KEY on the server.")
+    if not settings.AI_BASE_URL:
+        raise AIUnavailable(f"Unknown AI_PROVIDER {settings.AI_PROVIDER!r}: use mistral, groq or anthropic.")
+    if not settings.AI_API_KEY:
+        raise AIUnavailable(
+            f"The AI tutor isn't configured yet: set {settings.AI_PROVIDER.upper()}_API_KEY on the server."
+        )
     return httpx.Client(
-        base_url=settings.GROQ_BASE_URL,
-        headers={"Authorization": f"Bearer {settings.GROQ_API_KEY}"},
-        timeout=httpx.Timeout(settings.ANTHROPIC_TIMEOUT_SECONDS, connect=10),
+        base_url=settings.AI_BASE_URL,
+        headers={"Authorization": f"Bearer {settings.AI_API_KEY}"},
+        timeout=httpx.Timeout(settings.AI_TIMEOUT_SECONDS, connect=10),
     )
 
 
@@ -134,14 +138,14 @@ def _stream_anthropic(client, messages, result):
 
 def _open_stream(client, payload):
     """Start the streamed request, retrying rate limits and server errors before any text is sent."""
-    for attempt in range(settings.ANTHROPIC_MAX_RETRIES + 1):
+    for attempt in range(settings.AI_MAX_RETRIES + 1):
         res = client.send(client.build_request("POST", "/chat/completions", json=payload), stream=True)
         if res.status_code < 400:
             return res
         body = res.read().decode(errors="replace")[:300]
         res.close()
         if res.status_code == 429 or res.status_code >= 500:
-            if attempt < settings.ANTHROPIC_MAX_RETRIES:
+            if attempt < settings.AI_MAX_RETRIES:
                 continue
             if res.status_code == 429:
                 raise AIUnavailable("The free AI tutor is busy right now. Please wait a minute and try again.")
@@ -150,7 +154,7 @@ def _open_stream(client, payload):
 
 def _stream_openai_compatible(client, messages, result):
     payload = {
-        "model": settings.GROQ_MODEL,
+        "model": settings.AI_MODEL,
         "messages": messages,
         "max_tokens": FREE_MAX_TOKENS,
         "stream": True,

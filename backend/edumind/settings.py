@@ -180,20 +180,25 @@ if CLOUDINARY_URL and "test" not in sys.argv[1:2]:
     }
 
 # --- AI provider -----------------------------------------------------------
-# "groq" (default): free tier, no card needed. Works with any OpenAI-compatible API by changing
-# GROQ_BASE_URL and GROQ_MODEL, e.g. Google Gemini (https://generativelanguage.googleapis.com/v1beta/openai)
-# or OpenRouter (https://openrouter.ai/api/v1). "anthropic": Claude, paid per token.
-AI_PROVIDER = os.getenv("AI_PROVIDER", "groq").lower()
-GROQ_API_KEY = os.getenv("GROQ_API_KEY", "")
-GROQ_BASE_URL = os.getenv("GROQ_BASE_URL", "https://api.groq.com/openai/v1").rstrip("/")
-GROQ_MODEL = os.getenv("GROQ_MODEL", "llama-3.3-70b-versatile")
+# "mistral" (default) and "groq" have free tiers; "anthropic" is Claude, paid per token.
+# The free providers speak the OpenAI-compatible API and read <PROVIDER>_API_KEY, <PROVIDER>_MODEL
+# and <PROVIDER>_BASE_URL, so another compatible API only needs a new entry here.
+OPENAI_COMPATIBLE_PROVIDERS = {
+    "mistral": ("https://api.mistral.ai/v1", "mistral-small-latest"),
+    "groq": ("https://api.groq.com/openai/v1", "llama-3.3-70b-versatile"),
+}
+AI_PROVIDER = os.getenv("AI_PROVIDER", "mistral").lower()
+_base_url, _model = OPENAI_COMPATIBLE_PROVIDERS.get(AI_PROVIDER, ("", ""))
+AI_API_KEY = os.getenv(f"{AI_PROVIDER.upper()}_API_KEY", "")
+AI_BASE_URL = os.getenv(f"{AI_PROVIDER.upper()}_BASE_URL", _base_url).rstrip("/")
+AI_MODEL = os.getenv(f"{AI_PROVIDER.upper()}_MODEL", _model)
+AI_TIMEOUT_SECONDS = float(os.getenv("AI_TIMEOUT_SECONDS", "60"))
+AI_MAX_RETRIES = int(os.getenv("AI_MAX_RETRIES", "2"))
 
 ANTHROPIC_API_KEY = os.getenv("ANTHROPIC_API_KEY", "")
 ANTHROPIC_MODEL = os.getenv("ANTHROPIC_MODEL", "claude-opus-5-5")
 # low | medium | high | xhigh | max: higher is more thorough but slower and costlier.
 ANTHROPIC_EFFORT = os.getenv("ANTHROPIC_EFFORT", "low")
-ANTHROPIC_TIMEOUT_SECONDS = float(os.getenv("ANTHROPIC_TIMEOUT_SECONDS", "60"))
-ANTHROPIC_MAX_RETRIES = int(os.getenv("ANTHROPIC_MAX_RETRIES", "2"))
 # USD per 1M tokens, used for cost estimates in AIUsageLog.
 ANTHROPIC_INPUT_COST_PER_M = float(os.getenv("ANTHROPIC_INPUT_COST_PER_M", "4.00"))
 ANTHROPIC_OUTPUT_COST_PER_M = float(os.getenv("ANTHROPIC_OUTPUT_COST_PER_M", "20.00"))

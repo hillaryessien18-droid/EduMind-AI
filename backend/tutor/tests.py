@@ -95,9 +95,10 @@ def sse(*chunks):
     return "".join(f"data: {json.dumps(c)}\n\n" for c in chunks) + "data: [DONE]\n\n"
 
 
-@override_settings(AI_PROVIDER="groq", GROQ_API_KEY="gsk-test", GROQ_MODEL="llama-test", ANTHROPIC_MAX_RETRIES=1)
+@override_settings(AI_PROVIDER="mistral", AI_API_KEY="test-key", AI_BASE_URL="https://ai.test/v1",
+                   AI_MODEL="llama-test", AI_MAX_RETRIES=1)
 class FreeTutorApiTests(APITestCase):
-    """The default free provider, spoken to over the OpenAI-compatible chat completions API."""
+    """The free providers (Mistral by default), spoken to over the OpenAI-compatible chat completions API."""
 
     def setUp(self):
         self.user = User.objects.create_user(email="s@example.com", password="x")
@@ -143,8 +144,14 @@ class FreeTutorApiTests(APITestCase):
         self.assertEqual(len(self.requests), 1)  # Not retried.
         self.assertIn("unavailable right now", body)
 
-    @override_settings(GROQ_API_KEY="")
+    @override_settings(AI_API_KEY="")
     def test_missing_key_returns_503(self):
         res = self.client.post(reverse("conversation-messages", args=[self.convo.id]), {"content": "hi"})
         self.assertEqual(res.status_code, 503)
-        self.assertIn("GROQ_API_KEY", res.data["detail"])
+        self.assertIn("MISTRAL_API_KEY", res.data["detail"])
+
+    @override_settings(AI_PROVIDER="nope", AI_BASE_URL="")
+    def test_unknown_provider_returns_503(self):
+        res = self.client.post(reverse("conversation-messages", args=[self.convo.id]), {"content": "hi"})
+        self.assertEqual(res.status_code, 503)
+        self.assertIn("Unknown AI_PROVIDER", res.data["detail"])
