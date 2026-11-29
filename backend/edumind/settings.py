@@ -180,18 +180,26 @@ if CLOUDINARY_URL and "test" not in sys.argv[1:2]:
     }
 
 # --- AI provider -----------------------------------------------------------
-# "mistral" (default) and "groq" have free tiers; "anthropic" is Claude, paid per token.
+# "gemini" (default), "mistral" and "groq" have free tiers; "anthropic" is Claude, paid per token.
 # The free providers speak the OpenAI-compatible API and read <PROVIDER>_API_KEY, <PROVIDER>_MODEL
 # and <PROVIDER>_BASE_URL, so another compatible API only needs a new entry here.
 OPENAI_COMPATIBLE_PROVIDERS = {
+    # The free tier often overloads one model while others answer, so list fallbacks.
+    # The "-latest" aliases track Google's current models, so they survive renames.
+    "gemini": (
+        "https://generativelanguage.googleapis.com/v1beta/openai",
+        "gemini-3-flash-preview,gemini-flash-latest,gemini-flash-lite-latest",
+    ),
     "mistral": ("https://api.mistral.ai/v1", "mistral-small-latest"),
     "groq": ("https://api.groq.com/openai/v1", "llama-3.3-70b-versatile"),
 }
-AI_PROVIDER = os.getenv("AI_PROVIDER", "mistral").lower()
+AI_PROVIDER = os.getenv("AI_PROVIDER", "gemini").lower()
 _base_url, _model = OPENAI_COMPATIBLE_PROVIDERS.get(AI_PROVIDER, ("", ""))
 AI_API_KEY = os.getenv(f"{AI_PROVIDER.upper()}_API_KEY", "")
 AI_BASE_URL = os.getenv(f"{AI_PROVIDER.upper()}_BASE_URL", _base_url).rstrip("/")
-AI_MODEL = os.getenv(f"{AI_PROVIDER.upper()}_MODEL", _model)
+# <PROVIDER>_MODEL may list fallbacks, comma-separated: tried in order when one is busy or retired.
+AI_MODELS = [m.strip() for m in os.getenv(f"{AI_PROVIDER.upper()}_MODEL", _model).split(",") if m.strip()]
+AI_MODEL = AI_MODELS[0] if AI_MODELS else ""
 AI_TIMEOUT_SECONDS = float(os.getenv("AI_TIMEOUT_SECONDS", "60"))
 AI_MAX_RETRIES = int(os.getenv("AI_MAX_RETRIES", "2"))
 

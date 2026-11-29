@@ -95,10 +95,10 @@ def sse(*chunks):
     return "".join(f"data: {json.dumps(c)}\n\n" for c in chunks) + "data: [DONE]\n\n"
 
 
-@override_settings(AI_PROVIDER="mistral", AI_API_KEY="test-key", AI_BASE_URL="https://ai.test/v1",
-                   AI_MODEL="llama-test", AI_MAX_RETRIES=1)
+@override_settings(AI_PROVIDER="gemini", AI_API_KEY="test-key", AI_BASE_URL="https://ai.test/v1",
+                   AI_MODEL="llama-test", AI_MODELS=["llama-test"], AI_MAX_RETRIES=1)
 class FreeTutorApiTests(APITestCase):
-    """The free providers (Mistral by default), spoken to over the OpenAI-compatible chat completions API."""
+    """The free providers (Gemini by default), spoken to over the OpenAI-compatible chat completions API."""
 
     def setUp(self):
         self.user = User.objects.create_user(email="s@example.com", password="x")
@@ -139,6 +139,16 @@ class FreeTutorApiTests(APITestCase):
         self.assertIn("busy right now", body)
         self.assertFalse(AIUsageLog.objects.get().success)
 
+    @override_settings(AI_MODELS=["busy-model", "retired-model", "fast-model"])
+    def test_busy_or_retired_models_fall_back_to_the_next(self):
+        body = self.stream_with(
+            (503, '[{"error": {"status": "UNAVAILABLE"}}]'), (404, "not found"),
+            (200, sse({"choices": [{"delta": {"content": "Hi there."}}]})),
+        )
+        self.assertIn("event: done", body)
+        self.assertEqual([json.loads(r.content)["model"] for r in self.requests], ["busy-model", "retired-model", "fast-model"])
+        self.assertEqual(AIUsageLog.objects.get().model, "fast-model")
+
     def test_bad_key_is_a_provider_error(self):
         body = self.stream_with((401, '{"error": {"message": "Invalid API Key"}}'))
         self.assertEqual(len(self.requests), 1)  # Not retried.
@@ -148,7 +158,7 @@ class FreeTutorApiTests(APITestCase):
     def test_missing_key_returns_503(self):
         res = self.client.post(reverse("conversation-messages", args=[self.convo.id]), {"content": "hi"})
         self.assertEqual(res.status_code, 503)
-        self.assertIn("MISTRAL_API_KEY", res.data["detail"])
+        self.assertIn("GEMINI_API_KEY", res.data["detail"])
 
     @override_settings(AI_PROVIDER="nope", AI_BASE_URL="")
     def test_unknown_provider_returns_503(self):

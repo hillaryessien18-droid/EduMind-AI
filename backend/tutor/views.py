@@ -67,14 +67,14 @@ class ConversationViewSet(viewsets.ModelViewSet):
                 for delta in stream_chat(messages, result):
                     yield sse("delta", {"text": delta})
             except AIUnavailable as exc:
-                log_usage(user, "tutor", result.prompt_tokens, result.completion_tokens, False, str(exc))
+                log_usage(user, "tutor", result.prompt_tokens, result.completion_tokens, False, str(exc), result.model)
                 yield sse("error", {"detail": str(exc)})
                 return
             body, follow_ups = split_follow_ups(result.text)
             msg = AIMessage.objects.create(
                 conversation=conversation, role=AIMessage.Role.ASSISTANT, content=body, follow_ups=follow_ups
             )
-            log_usage(user, "tutor", result.prompt_tokens, result.completion_tokens)
+            log_usage(user, "tutor", result.prompt_tokens, result.completion_tokens, model=result.model)
             yield sse("done", {
                 "message": {"id": msg.id, "role": msg.role, "content": body,
                             "follow_ups": follow_ups, "created_at": msg.created_at.isoformat()},

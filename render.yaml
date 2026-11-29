@@ -24,8 +24,8 @@ services:
       - key: CSRF_TRUSTED_ORIGINS
         sync: false
       - key: AI_PROVIDER
-        value: mistral
-      - key: MISTRAL_API_KEY
+        value: gemini
+      - key: GEMINI_API_KEY
         sync: false
       - key: CLOUDINARY_URL
         sync: false

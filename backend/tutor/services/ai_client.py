@@ -1,4 +1,4 @@
-"""Thin wrapper around the AI provider: a free OpenAI-compatible API (Mistral by default) or Claude.
+"""Thin wrapper around the AI provider: a free OpenAI-compatible API (Gemini by default) or Claude.
 
 * The API key stays on the server (settings.AI_API_KEY or settings.ANTHROPIC_API_KEY).
 * Timeouts and retries are configured on the client.
@@ -34,6 +34,7 @@ class StreamResult:
     prompt_tokens: int = 0
     completion_tokens: int = 0
     chunks: list[str] = field(default_factory=list)
+    model: str = ""  # The model that actually answered (one of AI_MODELS).
 
 
 def is_anthropic() -> bool:
@@ -56,7 +57,7 @@ def get_client():
             max_retries=settings.AI_MAX_RETRIES,
         )
     if not settings.AI_BASE_URL:
-        raise AIUnavailable(f"Unknown AI_PROVIDER {settings.AI_PROVIDER!r}: use mistral, groq or anthropic.")
+        raise AIUnavailable(f"Unknown AI_PROVIDER {settings.AI_PROVIDER!r}: use gemini, mistral, groq or anthropic.")
     if not settings.AI_API_KEY:
         raise AIUnavailable(
             f"The AI tutor isn't configured yet: set {settings.AI_PROVIDER.upper()}_API_KEY on the server."
@@ -78,9 +79,9 @@ def estimate_cost(prompt_tokens: int, completion_tokens: int) -> Decimal:
     return Decimal(str(round(cost, 6)))
 
 
-def log_usage(user, feature: str, prompt_tokens=0, completion_tokens=0, success=True, error=""):
+def log_usage(user, feature: str, prompt_tokens=0, completion_tokens=0, success=True, error="", model=""):
     AIUsageLog.objects.create(
-        user=user, feature=feature, model=current_model(),
+        user=user, feature=feature, model=model or current_model(),
         prompt_tokens=prompt_tokens, completion_tokens=completion_tokens,
         estimated_cost_usd=estimate_cost(prompt_tokens, completion_tokens),
         success=success, error=error[:200],
@@ -136,32 +137,45 @@ def _stream_anthropic(client, messages, result):
         raise AIUnavailable("The tutor can't help with that request. Try rephrasing your question.")
 
 
-def _open_stream(client, payload):
-    """Start the streamed request, retrying rate limits and server errors before any text is sent."""
-    for attempt in range(settings.AI_MAX_RETRIES + 1):
-        res = client.send(client.build_request("POST", "/chat/completions", json=payload), stream=True)
-        if res.status_code < 400:
-            return res
-        body = res.read().decode(errors="replace")[:300]
-        res.close()
-        if res.status_code == 429 or res.status_code >= 500:
-            if attempt < settings.AI_MAX_RETRIES:
+def _open_stream(client, payload, result):
+    """Start the streamed request before any text is sent. A model that is busy (429/5xx), retired
+    (404) or not answering hands over to the next one in AI_MODELS; the list is retried
+    AI_MAX_RETRIES times. Free tiers often overload one model while others still answer."""
+    error = None
+    for _ in range(settings.AI_MAX_RETRIES + 1):
+        for model in settings.AI_MODELS:
+            try:
+                res = client.send(
+                    client.build_request("POST", "/chat/completions", json={**payload, "model": model}), stream=True,
+                )
+            except httpx.TimeoutException as exc:
+                logger.warning("AI model %s did not answer in time", model)
+                error = exc
                 continue
-            if res.status_code == 429:
-                raise AIUnavailable("The free AI tutor is busy right now. Please wait a minute and try again.")
-        raise httpx.HTTPStatusError(f"{res.status_code}: {body}", request=res.request, response=res)
+            if res.status_code < 400:
+                result.model = model
+                return res
+            body = res.read().decode(errors="replace")[:300]
+            res.close()
+            if res.status_code in (404, 429) or res.status_code >= 500:
+                logger.warning("AI model %s unavailable: %s %s", model, res.status_code, body)
+                error = res
+                continue
+            raise httpx.HTTPStatusError(f"{res.status_code}: {body}", request=res.request, response=res)
+    if isinstance(error, httpx.Response) and error.status_code == 404:
+        raise httpx.HTTPStatusError(f"404: no configured model exists: {settings.AI_MODELS}", request=error.request, response=error)
+    raise AIUnavailable("The free AI tutor is busy right now. Please wait a minute and try again.")
 
 
 def _stream_openai_compatible(client, messages, result):
     payload = {
-        "model": settings.AI_MODEL,
         "messages": messages,
         "max_tokens": FREE_MAX_TOKENS,
         "stream": True,
         "stream_options": {"include_usage": True},
     }
     with client:
-        res = _open_stream(client, payload)
+        res = _open_stream(client, payload, result)
         try:
             for line in res.iter_lines():
                 if not line.startswith("data:"):

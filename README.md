@@ -4,7 +4,7 @@
 ![React](https://img.shields.io/badge/React-18-61DAFB?logo=react&logoColor=white)
 ![TypeScript](https://img.shields.io/badge/TypeScript-3178C6?logo=typescript&logoColor=white)
 ![Django](https://img.shields.io/badge/Django-REST-092E20?logo=django&logoColor=white)
-![AI](https://img.shields.io/badge/AI-Mistral%20(free)%20%7C%20Claude-FA520F)
+![AI](https://img.shields.io/badge/AI-Gemini%20(free)%20%7C%20Claude-4285F4)
 [![License: MIT](https://img.shields.io/badge/License-MIT-blue.svg)](LICENSE)
 
 **Learn Smarter. Grow Faster. Achieve More.**
@@ -47,7 +47,7 @@ The course manager is built from this design reference:
 ## Technology Stack
 - **Frontend:** React 18, Vite, TypeScript, Tailwind CSS, React Router, Lucide icons, Recharts, Axios, react-markdown + KaTeX
 - **Backend:** Python, Django 5, Django REST Framework, SimpleJWT, drf-spectacular
-- **AI:** Mistral's free API (Mistral Small) by default, or Groq or Claude by Anthropic; server-side only, streamed over Server-Sent Events
+- **AI:** Google Gemini's free API (Gemini Flash) by default, or Mistral, Groq or Claude by Anthropic; server-side only, streamed over Server-Sent Events
 - **Database:** PostgreSQL in production, SQLite for lightweight local development
 - **Testing:** Django test runner (APITestCase), Vitest + React Testing Library
 - **Deployment:** Vercel (frontend), Render (API + managed PostgreSQL), GitHub Actions CI
@@ -57,7 +57,7 @@ The course manager is built from this design reference:
 ```
 React (Vite)  ──HTTPS/JSON + JWT──▶  Django REST API  ──▶  PostgreSQL
      ▲                                   │
-     └──── Server-Sent Events ◀──────────┴──▶  Mistral / Claude API (key never leaves the server)
+     └──── Server-Sent Events ◀──────────┴──▶  Gemini / Claude API (key never leaves the server)
 ```
 
 - The React app talks to the API through one Axios client (`frontend/src/lib/api.ts`) that attaches the JWT and silently refreshes it on a 401.
@@ -89,7 +89,7 @@ Windows PowerShell commands:
    ```powershell
    pip install -r requirements.txt
    ```
-4. Configure environment variables (then edit `.env` and add a free `MISTRAL_API_KEY` from https://console.mistral.ai/api-keys).
+4. Configure environment variables (then edit `.env` and add a free `GEMINI_API_KEY` from https://aistudio.google.com/apikey).
    ```powershell
    Copy-Item .env.example .env
    ```
@@ -185,7 +185,7 @@ The tests cover registration/login, role permissions (students can't create cour
 - **Photos and uploads:** set `CLOUDINARY_URL` to store avatars, course photos and payment receipts on Cloudinary, served with automatic format and quality. Run `python manage.py upload_media_to_cloudinary` once to move files already on disk. Without it, files stay in `backend/media` (fine locally, but Render's disk is wiped on each deploy).
 
 ## Deployment
-- **Backend (Render):** create a Blueprint from `render.yaml`. Set `MISTRAL_API_KEY` (or another `AI_PROVIDER` with its key, e.g. `anthropic` with `ANTHROPIC_API_KEY`), `CLOUDINARY_URL`, `CORS_ALLOWED_ORIGINS` and `CSRF_TRUSTED_ORIGINS` (your Vercel URL), `FRONTEND_URL` (also your Vercel URL), the `EMAIL_*` SMTP settings, and the Flutterwave, PayPal and bank details you use. `build.sh` applies the committed migrations on each deploy.
+- **Backend (Render):** create a Blueprint from `render.yaml`. Set `GEMINI_API_KEY` (or another `AI_PROVIDER` with its key, e.g. `anthropic` with `ANTHROPIC_API_KEY`), `CLOUDINARY_URL`, `CORS_ALLOWED_ORIGINS` and `CSRF_TRUSTED_ORIGINS` (your Vercel URL), `FRONTEND_URL` (also your Vercel URL), the `EMAIL_*` SMTP settings, and the Flutterwave, PayPal and bank details you use. `build.sh` applies the committed migrations on each deploy.
 - **Frontend (Vercel):** import the repo, set the root directory to `frontend`, and set `VITE_API_URL` to `https://<your-render-app>.onrender.com/api`.
 
 ## Future Improvements
