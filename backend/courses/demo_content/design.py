@@ -3,7 +3,7 @@ COURSES = [
         "title": "Introduction to UI/UX Design",
         "category": "Design",
         "tutor": ("Tony", "Stark"),
-        "price": "50", "original_price": "100", "level": "beginner",
+        "price": "75000", "original_price": "150000", "level": "beginner",
         "image": "ui-ux-design.jpg",
         "class_hours": 24, "duration_weeks": 6,
         "description": "Learn how to research users, sketch wireframes and turn them into clear, usable interfaces. "
@@ -125,7 +125,7 @@ Write a one-page handoff note for your recipe app covering components, states an
         "title": "Graphic Design with Adobe Creative Suite",
         "category": "Design",
         "tutor": ("Elena", "Rossi"),
-        "price": "45", "original_price": "90", "level": "beginner",
+        "price": "67500", "original_price": "135000", "level": "beginner",
         "image": "adobe-graphic-design.jpg",
         "class_hours": 30, "duration_weeks": 8,
         "description": "Master the core principles of graphic design and put them to work in Photoshop, Illustrator "
@@ -241,7 +241,7 @@ Write a short case study for one project from this course."""),
         "title": "Mobile App UI Design",
         "category": "Design",
         "tutor": ("Amara", "Okafor"),
-        "price": "55", "original_price": "110", "level": "intermediate",
+        "price": "82500", "original_price": "165000", "level": "intermediate",
         "image": "mobile-ui-design.jpg",
         "class_hours": 28, "duration_weeks": 8,
         "description": "Design polished, platform-aware mobile interfaces: navigation patterns, touch-friendly "

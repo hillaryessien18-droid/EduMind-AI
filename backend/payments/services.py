@@ -16,7 +16,8 @@ def mark_successful(payment, provider_reference: str = "", reviewer=None) -> Pay
     """Record the payment, enroll the student and email the confirmation, exactly once
     even if the browser return, a webhook and an admin approval race each other."""
     with transaction.atomic():
-        payment = Payment.objects.select_for_update().select_related("student", "course").get(pk=payment.pk)
+        # Lock only the payment row: PostgreSQL rejects FOR UPDATE across the nullable course join.
+        payment = Payment.objects.select_for_update(of=("self",)).select_related("student", "course").get(pk=payment.pk)
         if payment.status == Payment.Status.SUCCESSFUL:
             return payment
         payment.status = Payment.Status.SUCCESSFUL

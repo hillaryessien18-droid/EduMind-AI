@@ -3,7 +3,7 @@ COURSES = [
         "title": "Advanced Cybersecurity Essentials",
         "category": "Cybersecurity",
         "tutor": ("Frank", "Gary"),
-        "price": "75", "original_price": "150", "level": "intermediate",
+        "price": "112500", "original_price": "225000", "level": "intermediate",
         "image": "cybersecurity.jpg",
         "class_hours": 42, "duration_weeks": 10,
         "description": "Protect systems, networks and data: threat modelling, identity and access, cryptography, "
@@ -116,7 +116,7 @@ Design a 10-minute security awareness session for new staff."""),
         "title": "Ethical Hacking & Penetration Testing",
         "category": "Cybersecurity",
         "tutor": ("Hannah", "Lee"),
-        "price": "85", "original_price": "170", "level": "advanced",
+        "price": "127500", "original_price": "255000", "level": "advanced",
         "image": "ethical-hacking.jpg",
         "class_hours": 50, "duration_weeks": 12,
         "description": "Learn to think like an attacker to defend better: legal and ethical rules, "

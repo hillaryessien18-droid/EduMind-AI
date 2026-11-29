@@ -1,7 +1,13 @@
+/** Course prices are in the backend's PAYMENT_CURRENCY; VITE_CURRENCY must match it. */
+export const CURRENCY = (import.meta.env.VITE_CURRENCY as string | undefined) ?? "NGN";
+
 export function formatPrice(value: string | number | null | undefined): string {
   const n = Number(value ?? 0);
   if (!n) return "Free";
-  return `$${n % 1 === 0 ? n.toFixed(0) : n.toFixed(2)}`;
+  return new Intl.NumberFormat("en", {
+    style: "currency", currency: CURRENCY, currencyDisplay: "narrowSymbol",
+    minimumFractionDigits: n % 1 === 0 ? 0 : 2, maximumFractionDigits: 2,
+  }).format(n);
 }
 
 /** "6 weeks (~1.5 months)": months rounded to the nearest half month. */

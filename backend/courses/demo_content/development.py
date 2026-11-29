@@ -3,7 +3,7 @@ COURSES = [
         "title": "Full Stack JavaScript Development",
         "category": "Development",
         "tutor": ("David", "Smith"),
-        "price": "25", "original_price": "100", "level": "intermediate",
+        "price": "37500", "original_price": "150000", "level": "intermediate",
         "image": "javascript.jpg",
         "class_hours": 48, "duration_weeks": 12,
         "description": "Build complete web applications with JavaScript end to end: modern JS, Node.js and Express "
@@ -153,7 +153,7 @@ Deploy your notes app and share the link with a friend."""),
         "title": "Python Programming from Scratch",
         "category": "Development",
         "tutor": ("Daniel", "Kim"),
-        "price": "30", "original_price": "80", "level": "beginner",
+        "price": "45000", "original_price": "120000", "level": "beginner",
         "image": "python.jpg",
         "class_hours": 32, "duration_weeks": 8,
         "description": "Start coding with Python, no experience needed. Learn the fundamentals, work with data "
@@ -307,7 +307,7 @@ Break the task into functions, handle errors, and add a short README explaining 
         "title": "Modern React Development",
         "category": "Development",
         "tutor": ("Lucas", "Bennett"),
-        "price": "60", "original_price": "120", "level": "intermediate",
+        "price": "90000", "original_price": "180000", "level": "intermediate",
         "image": "react.jpg",
         "class_hours": 36, "duration_weeks": 9,
         "description": "Build fast, maintainable user interfaces with React and TypeScript: components, hooks, "

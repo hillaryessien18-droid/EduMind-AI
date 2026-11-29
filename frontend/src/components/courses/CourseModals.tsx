@@ -1,6 +1,7 @@
 import { Trash2, Upload } from "lucide-react";
 import { useState, type FormEvent } from "react";
 import { api, errorMessage } from "../../lib/api";
+import { CURRENCY } from "../../lib/format";
 import type { Category, Course } from "../../lib/types";
 import Modal from "../ui/Modal";
 import { ErrorState } from "../ui/States";
@@ -65,7 +66,7 @@ export function CreateCourseModal({ categories, onClose, onCreated }: {
               <option value="advanced">Advanced</option>
             </select>
           </label>
-          <label className="block text-sm font-medium">Price (USD)
+          <label className="block text-sm font-medium">Price ({CURRENCY})
             <input type="number" min="0" step="0.01" className="input mt-1" value={form.price} onChange={set("price")} />
           </label>
           <label className="block text-sm font-medium">Original price

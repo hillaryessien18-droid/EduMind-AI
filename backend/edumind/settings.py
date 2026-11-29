@@ -169,31 +169,39 @@ if not DEBUG:
     }
 
 # --- AI provider -----------------------------------------------------------
-OPENAI_API_KEY = os.getenv("OPENAI_API_KEY", "")
-OPENAI_MODEL = os.getenv("OPENAI_MODEL", "gpt-4o-mini")
-OPENAI_TIMEOUT_SECONDS = float(os.getenv("OPENAI_TIMEOUT_SECONDS", "30"))
-OPENAI_MAX_RETRIES = int(os.getenv("OPENAI_MAX_RETRIES", "2"))
+ANTHROPIC_API_KEY = os.getenv("ANTHROPIC_API_KEY", "")
+ANTHROPIC_MODEL = os.getenv("ANTHROPIC_MODEL", "claude-opus-5-5")
+# low | medium | high | xhigh | max: higher is more thorough but slower and costlier.
+ANTHROPIC_EFFORT = os.getenv("ANTHROPIC_EFFORT", "low")
+ANTHROPIC_TIMEOUT_SECONDS = float(os.getenv("ANTHROPIC_TIMEOUT_SECONDS", "60"))
+ANTHROPIC_MAX_RETRIES = int(os.getenv("ANTHROPIC_MAX_RETRIES", "2"))
 # USD per 1M tokens, used for cost estimates in AIUsageLog.
-OPENAI_INPUT_COST_PER_M = float(os.getenv("OPENAI_INPUT_COST_PER_M", "0.15"))
-OPENAI_OUTPUT_COST_PER_M = float(os.getenv("OPENAI_OUTPUT_COST_PER_M", "0.60"))
+ANTHROPIC_INPUT_COST_PER_M = float(os.getenv("ANTHROPIC_INPUT_COST_PER_M", "4.00"))
+ANTHROPIC_OUTPUT_COST_PER_M = float(os.getenv("ANTHROPIC_OUTPUT_COST_PER_M", "20.00"))
 
 # --- Email -----------------------------------------------------------------
 # Every message goes to the address the user registered with. Without SMTP settings,
 # emails are printed to the console so local development needs no mail server.
-EMAIL_BACKEND = os.getenv("EMAIL_BACKEND", "django.core.mail.backends.console.EmailBackend")
 EMAIL_HOST = os.getenv("EMAIL_HOST", "")
+EMAIL_BACKEND = os.getenv("EMAIL_BACKEND") or (
+    "django.core.mail.backends.smtp.EmailBackend" if EMAIL_HOST
+    else "django.core.mail.backends.console.EmailBackend"
+)
 EMAIL_PORT = int(os.getenv("EMAIL_PORT", "587"))
 EMAIL_HOST_USER = os.getenv("EMAIL_HOST_USER", "")
 EMAIL_HOST_PASSWORD = os.getenv("EMAIL_HOST_PASSWORD", "")
-EMAIL_USE_TLS = env_bool("EMAIL_USE_TLS", True)
+# Port 587 uses STARTTLS (EMAIL_USE_TLS); port 465 uses implicit SSL (EMAIL_USE_SSL). Set only one.
+EMAIL_USE_SSL = env_bool("EMAIL_USE_SSL", False)
+EMAIL_USE_TLS = env_bool("EMAIL_USE_TLS", not EMAIL_USE_SSL)
 EMAIL_TIMEOUT = 15
 DEFAULT_FROM_EMAIL = os.getenv("DEFAULT_FROM_EMAIL", "EduMind AI <no-reply@edumind.ai>")
 # Links in emails and payment redirects point here (no trailing slash).
 FRONTEND_URL = os.getenv("FRONTEND_URL", "http://localhost:5173").rstrip("/")
 
 # --- Payments --------------------------------------------------------------
-# Course prices are charged in this currency on every gateway.
-PAYMENT_CURRENCY = os.getenv("PAYMENT_CURRENCY", "USD")
+# Course prices are stored and charged in this currency on every gateway. NGN is Flutterwave's
+# native currency; keep the frontend's VITE_CURRENCY the same so prices display correctly.
+PAYMENT_CURRENCY = os.getenv("PAYMENT_CURRENCY", "NGN")
 FLUTTERWAVE_SECRET_KEY = os.getenv("FLUTTERWAVE_SECRET_KEY", "")
 # The "secret hash" set in the Flutterwave dashboard; sent back in each webhook's verif-hash header.
 FLUTTERWAVE_WEBHOOK_HASH = os.getenv("FLUTTERWAVE_WEBHOOK_HASH", "")

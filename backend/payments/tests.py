@@ -1,5 +1,6 @@
 from unittest.mock import MagicMock, patch
 
+from django.conf import settings
 from django.contrib.admin.sites import AdminSite
 from django.core import mail
 from django.test import RequestFactory, override_settings
@@ -69,7 +70,7 @@ class PaymentTests(APITestCase):
         self.assertEqual(res.status_code, 201)
         self.assertEqual(res.data["redirect_url"], "https://checkout.flutterwave.com/x")
         payment = Payment.objects.get()
-        self.assertEqual((payment.amount, payment.currency, payment.status), (80, "USD", "pending"))
+        self.assertEqual((payment.amount, payment.currency, payment.status), (80, settings.PAYMENT_CURRENCY, "pending"))
 
     @patch("payments.gateways.Flutterwave.create_checkout", return_value="https://checkout.flutterwave.com/x")
     @patch("payments.gateways.Flutterwave.confirm", return_value=("paid", "4455"))
