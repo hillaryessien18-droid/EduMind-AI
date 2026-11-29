@@ -11,10 +11,16 @@ from .models import AIConversation, AIMessage, AIUsageLog
 from .services.tutor import FOLLOW_UP_MARKER, build_messages, split_follow_ups
 
 
-def fake_chunks(text, prompt=12, completion=34):
-    for piece in [text[: len(text) // 2], text[len(text) // 2 :]]:
-        yield SimpleNamespace(usage=None, choices=[SimpleNamespace(delta=SimpleNamespace(content=piece))])
-    yield SimpleNamespace(usage=SimpleNamespace(prompt_tokens=prompt, completion_tokens=completion), choices=[])
+def fake_stream(text, prompt=12, completion=34, stop_reason="end_turn"):
+    stream = mock.MagicMock()
+    stream.__enter__.return_value = stream
+    stream.text_stream = iter([text[: len(text) // 2], text[len(text) // 2 :]])
+    stream.get_final_message.return_value = SimpleNamespace(
+        stop_reason=stop_reason,
+        usage=SimpleNamespace(input_tokens=prompt, output_tokens=completion,
+                              cache_read_input_tokens=0, cache_creation_input_tokens=0),
+    )
+    return stream
 
 
 class TutorServiceTests(APITestCase):
@@ -30,7 +36,7 @@ class TutorServiceTests(APITestCase):
         self.assertIn("Maths", msgs[0]["content"])
 
 
-@override_settings(OPENAI_API_KEY="test-key")
+@override_settings(ANTHROPIC_API_KEY="test-key")
 class TutorApiTests(APITestCase):
     def setUp(self):
         self.user = User.objects.create_user(email="s@example.com", password="x")
@@ -44,7 +50,7 @@ class TutorApiTests(APITestCase):
     @mock.patch("tutor.services.ai_client.get_client")
     def test_streams_reply_and_stores_messages(self, get_client):
         reply = f"Recursion is a function calling itself.\n{FOLLOW_UP_MARKER}\nA?\nB?\nC?"
-        get_client.return_value.chat.completions.create.return_value = fake_chunks(reply)
+        get_client.return_value.beta.messages.stream.return_value = fake_stream(reply)
         convo = AIConversation.objects.create(user=self.user)
         with mock.patch("tutor.views.get_client"):
             res, body = self._stream(convo.id)
@@ -62,14 +68,14 @@ class TutorApiTests(APITestCase):
 
     @mock.patch("tutor.services.ai_client.get_client")
     def test_provider_failure_emits_error_event(self, get_client):
-        get_client.return_value.chat.completions.create.side_effect = TimeoutError()
+        get_client.return_value.beta.messages.stream.side_effect = TimeoutError()
         convo = AIConversation.objects.create(user=self.user)
         with mock.patch("tutor.views.get_client"):
             _, body = self._stream(convo.id)
         self.assertIn("event: error", body)
         self.assertFalse(AIUsageLog.objects.get().success)
 
-    @override_settings(OPENAI_API_KEY="")
+    @override_settings(ANTHROPIC_API_KEY="")
     def test_missing_key_returns_503_not_fake_reply(self):
         convo = AIConversation.objects.create(user=self.user)
         res = self.client.post(reverse("conversation-messages", args=[convo.id]), {"content": "hi"})

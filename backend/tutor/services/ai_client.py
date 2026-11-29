@@ -1,6 +1,6 @@
-"""Thin wrapper around the OpenAI API.
+"""Thin wrapper around the Claude (Anthropic) API.
 
-* The API key stays on the server (settings.OPENAI_API_KEY).
+* The API key stays on the server (settings.ANTHROPIC_API_KEY).
 * Timeouts and retries are configured on the client.
 * Every call is logged to AIUsageLog with token counts and an estimated cost.
 """
@@ -17,6 +17,8 @@ from tutor.models import AIUsageLog
 
 logger = logging.getLogger(__name__)
 
+MAX_TOKENS = 16000
+
 
 class AIUnavailable(Exception):
     """Raised when the provider is not configured or fails."""
@@ -31,54 +33,68 @@ class StreamResult:
 
 
 def get_client():
-    if not settings.OPENAI_API_KEY:
-        raise AIUnavailable("The AI tutor isn't configured yet: set OPENAI_API_KEY on the server.")
-    from openai import OpenAI
+    if not settings.ANTHROPIC_API_KEY:
+        raise AIUnavailable("The AI tutor isn't configured yet: set ANTHROPIC_API_KEY on the server.")
+    from anthropic import Anthropic
 
-    return OpenAI(
-        api_key=settings.OPENAI_API_KEY,
-        timeout=settings.OPENAI_TIMEOUT_SECONDS,
-        max_retries=settings.OPENAI_MAX_RETRIES,
+    return Anthropic(
+        api_key=settings.ANTHROPIC_API_KEY,
+        timeout=settings.ANTHROPIC_TIMEOUT_SECONDS,
+        max_retries=settings.ANTHROPIC_MAX_RETRIES,
     )
 
 
 def estimate_cost(prompt_tokens: int, completion_tokens: int) -> Decimal:
     cost = (
-        prompt_tokens * settings.OPENAI_INPUT_COST_PER_M
-        + completion_tokens * settings.OPENAI_OUTPUT_COST_PER_M
+        prompt_tokens * settings.ANTHROPIC_INPUT_COST_PER_M
+        + completion_tokens * settings.ANTHROPIC_OUTPUT_COST_PER_M
     ) / 1_000_000
     return Decimal(str(round(cost, 6)))
 
 
 def log_usage(user, feature: str, prompt_tokens=0, completion_tokens=0, success=True, error=""):
     AIUsageLog.objects.create(
-        user=user, feature=feature, model=settings.OPENAI_MODEL,
+        user=user, feature=feature, model=settings.ANTHROPIC_MODEL,
         prompt_tokens=prompt_tokens, completion_tokens=completion_tokens,
         estimated_cost_usd=estimate_cost(prompt_tokens, completion_tokens),
         success=success, error=error[:200],
     )
 
 
+def split_system(messages: list[dict]) -> tuple[str, list[dict]]:
+    """Claude takes the system prompt as a separate parameter, not a message."""
+    system = "\n\n".join(m["content"] for m in messages if m["role"] == "system")
+    return system, [m for m in messages if m["role"] != "system"]
+
+
 def stream_chat(messages: list[dict], result: StreamResult) -> Iterator[str]:
     """Yield text deltas; fills `result` with the full text and token usage."""
     client = get_client()
+    system, chat = split_system(messages)
     try:
-        stream = client.chat.completions.create(
-            model=settings.OPENAI_MODEL,
-            messages=messages,
-            stream=True,
-            stream_options={"include_usage": True},
-            temperature=0.4,
+        with client.beta.messages.stream(
+            model=settings.ANTHROPIC_MODEL,
+            max_tokens=MAX_TOKENS,
+            system=system,
+            messages=chat,
+            output_config={"effort": settings.ANTHROPIC_EFFORT},
+            # If a safety classifier declines, the request is re-run on a fallback model server-side.
+            betas=["server-side-fallback-2026-07-01"],
+            fallbacks="default",
+        ) as stream:
+            for delta in stream.text_stream:
+                result.text += delta
+                yield delta
+            final = stream.get_final_message()
+        usage = final.usage
+        result.prompt_tokens = (
+            (usage.input_tokens or 0)
+            + (usage.cache_read_input_tokens or 0)
+            + (usage.cache_creation_input_tokens or 0)
         )
-        for chunk in stream:
-            if getattr(chunk, "usage", None):
-                result.prompt_tokens = chunk.usage.prompt_tokens or 0
-                result.completion_tokens = chunk.usage.completion_tokens or 0
-            if chunk.choices:
-                delta = chunk.choices[0].delta.content or ""
-                if delta:
-                    result.text += delta
-                    yield delta
+        result.completion_tokens = usage.output_tokens or 0
+        if final.stop_reason == "refusal":
+            raise AIUnavailable("The tutor can't help with that request. Try rephrasing your question.")
     except AIUnavailable:
         raise
     except Exception as exc:  # provider/network errors

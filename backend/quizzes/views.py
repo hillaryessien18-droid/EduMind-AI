@@ -14,21 +14,28 @@ from .serializers import QuizAttemptSerializer, QuizSerializer, QuizWriteSeriali
 
 
 class QuizViewSet(viewsets.ModelViewSet):
+    WRITE_ACTIONS = ("create", "update", "partial_update", "destroy", "edit")
+
     def get_permissions(self):
-        if self.action in ("create", "update", "partial_update", "destroy"):
+        if self.action in self.WRITE_ACTIONS:
             return [IsTutorOrAdmin()]
         return super().get_permissions()
 
     def get_serializer_class(self):
-        return QuizWriteSerializer if self.action in ("create", "update", "partial_update") else QuizSerializer
+        return QuizWriteSerializer if self.action in ("create", "update", "partial_update", "edit") else QuizSerializer
 
     def get_queryset(self):
         qs = Quiz.objects.filter(course__in=visible_courses(self.request.user)).prefetch_related("questions__answers")
         if course := self.request.query_params.get("course"):
             qs = qs.filter(course_id=course)
-        if self.action in ("update", "partial_update", "destroy") and not self.request.user.is_platform_admin:
+        if self.action in self.WRITE_ACTIONS and not self.request.user.is_platform_admin:
             qs = qs.filter(course__instructor=self.request.user)
         return qs
+
+    @action(detail=True, methods=["get"])
+    def edit(self, request, pk=None):
+        """The quiz with its correct answers, for the course author's editor."""
+        return Response(self.get_serializer(self.get_object()).data)
 
     def perform_create(self, serializer):
         course = serializer.validated_data["course"]

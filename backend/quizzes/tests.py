@@ -69,6 +69,65 @@ class QuizScoringTests(APITestCase):
         )
         self.assertEqual(res.data["score"], 0)
 
+    def payload(self, **overrides):
+        return {
+            "course": self.course.id, "title": "Module test", "kind": "test", "time_limit_minutes": 10,
+            "questions": [
+                {"type": "mcq", "prompt": "3+3?", "points": 1, "answers": [
+                    {"text": "6", "is_correct": True}, {"text": "7", "is_correct": False}]},
+                {"type": "tf", "prompt": "The sky is green.", "points": 1, "answers": [
+                    {"text": "True", "is_correct": False}, {"text": "False", "is_correct": True}]},
+            ],
+            **overrides,
+        }
+
+    def test_tutor_creates_and_edits_quiz_in_place(self):
+        self.client.force_authenticate(self.tutor)
+        res = self.client.post(reverse("quiz-list"), self.payload(), format="json")
+        self.assertEqual(res.status_code, 201)
+        quiz_id = res.data["id"]
+
+        data = self.client.get(reverse("quiz-edit", args=[quiz_id])).data
+        self.assertTrue(data["questions"][0]["answers"][0]["is_correct"])  # The editor sees correct answers.
+
+        # Edit the first question's wording and options, drop the second, add a short answer.
+        first = data["questions"][0]
+        first["prompt"] = "Three plus three?"
+        first["answers"][1]["text"] = "9"
+        data["title"] = "Renamed test"
+        data["questions"] = [first, {"type": "short", "prompt": "Capital of France?", "points": 2,
+                                     "answers": [{"text": "Paris", "is_correct": True}]}]
+        res = self.client.put(reverse("quiz-detail", args=[quiz_id]), data, format="json")
+        self.assertEqual(res.status_code, 200, res.data)
+
+        quiz = Quiz.objects.get(id=quiz_id)
+        self.assertEqual(quiz.title, "Renamed test")
+        prompts = list(quiz.questions.values_list("prompt", flat=True))
+        self.assertEqual(prompts, ["Three plus three?", "Capital of France?"])
+        self.assertEqual(quiz.questions.first().id, first["id"])  # Same question, edited in place.
+        self.assertEqual(sorted(quiz.questions.first().answers.values_list("text", flat=True)), ["6", "9"])
+
+    def test_quiz_editor_validation(self):
+        self.client.force_authenticate(self.tutor)
+        bad_mcq = self.payload(questions=[{"type": "mcq", "prompt": "?", "answers": [
+            {"text": "a", "is_correct": True}, {"text": "b", "is_correct": True}]}])
+        self.assertEqual(self.client.post(reverse("quiz-list"), bad_mcq, format="json").status_code, 400)
+        self.assertEqual(self.client.post(reverse("quiz-list"), self.payload(questions=[]), format="json").status_code, 400)
+        other_course = Course.objects.create(title="Other", instructor=self.tutor)
+        from courses.models import Lesson, Module
+        lesson = Lesson.objects.create(module=Module.objects.create(course=other_course, title="M"), title="L")
+        res = self.client.post(reverse("quiz-list"), self.payload(lesson=lesson.id), format="json")
+        self.assertEqual(res.status_code, 400)
+        self.assertIn("lesson", res.data)
+
+    def test_only_the_course_author_can_edit(self):
+        other_tutor = User.objects.create_user(email="t2@example.com", password="x", role="tutor")
+        self.client.force_authenticate(other_tutor)
+        self.assertEqual(self.client.get(reverse("quiz-edit", args=[self.quiz.id])).status_code, 404)
+        self.assertEqual(self.client.post(reverse("quiz-list"), self.payload(), format="json").status_code, 403)
+        self.client.force_authenticate(self.student)
+        self.assertEqual(self.client.get(reverse("quiz-edit", args=[self.quiz.id])).status_code, 403)
+
     def test_attempts_are_private(self):
         other = User.objects.create_user(email="o@example.com", password="x")
         Enrollment.objects.create(student=self.student, course=self.course)

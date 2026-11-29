@@ -4,7 +4,7 @@
 ![React](https://img.shields.io/badge/React-18-61DAFB?logo=react&logoColor=white)
 ![TypeScript](https://img.shields.io/badge/TypeScript-3178C6?logo=typescript&logoColor=white)
 ![Django](https://img.shields.io/badge/Django-REST-092E20?logo=django&logoColor=white)
-![OpenAI](https://img.shields.io/badge/AI-OpenAI-412991?logo=openai&logoColor=white)
+![Claude](https://img.shields.io/badge/AI-Claude-D97757?logo=anthropic&logoColor=white)
 [![License: MIT](https://img.shields.io/badge/License-MIT-blue.svg)](LICENSE)
 
 **Learn Smarter. Grow Faster. Achieve More.**
@@ -47,7 +47,7 @@ The course manager is built from this design reference:
 ## Technology Stack
 - **Frontend:** React 18, Vite, TypeScript, Tailwind CSS, React Router, Lucide icons, Recharts, Axios, react-markdown + KaTeX
 - **Backend:** Python, Django 5, Django REST Framework, SimpleJWT, drf-spectacular
-- **AI:** OpenAI API (server-side only), streamed over Server-Sent Events
+- **AI:** Claude API by Anthropic (server-side only), streamed over Server-Sent Events
 - **Database:** PostgreSQL in production, SQLite for lightweight local development
 - **Testing:** Django test runner (APITestCase), Vitest + React Testing Library
 - **Deployment:** Vercel (frontend), Render (API + managed PostgreSQL), GitHub Actions CI
@@ -57,7 +57,7 @@ The course manager is built from this design reference:
 ```
 React (Vite)  ──HTTPS/JSON + JWT──▶  Django REST API  ──▶  PostgreSQL
      ▲                                   │
-     └──── Server-Sent Events ◀──────────┴──▶  OpenAI API (key never leaves the server)
+     └──── Server-Sent Events ◀──────────┴──▶  Claude API (key never leaves the server)
 ```
 
 - The React app talks to the API through one Axios client (`frontend/src/lib/api.ts`) that attaches the JWT and silently refreshes it on a 401.
@@ -89,7 +89,7 @@ Windows PowerShell commands:
    ```powershell
    pip install -r requirements.txt
    ```
-4. Configure environment variables (then edit `.env` and add your `OPENAI_API_KEY`).
+4. Configure environment variables (then edit `.env` and add your `ANTHROPIC_API_KEY`).
    ```powershell
    Copy-Item .env.example .env
    ```
@@ -170,7 +170,7 @@ The tests cover registration/login, role permissions (students can't create cour
 - **Authentication:** JWT access tokens (30 min) with rotating refresh tokens (7 days); logout blacklists the refresh token. Passwords use Django's hashing and validators.
 - **Authorization:** role checks run in the API, not just the UI. Tutors can only change their own courses; users only ever see their own conversations, progress and quiz attempts (other users' records return 404).
 - **Validation:** DRF serializers validate all input; uploads are limited to JPEG/PNG/WebP up to 5 MB; quiz answers never expose the correct option before submission.
-- **AI safety:** the OpenAI key stays on the server; requests have timeouts, retries and a per-user rate limit; prompts tell the model to ignore instructions inside quoted material; AI-generated code is never executed.
+- **AI safety:** the Anthropic API key stays on the server; requests have timeouts, retries and a per-user rate limit; prompts tell the model to ignore instructions inside quoted material; AI-generated code is never executed.
 - **Production:** HTTPS redirect, HSTS, secure cookies, CORS limited to the frontend origin, secrets only from environment variables.
 
 ## Payments & email
@@ -181,7 +181,7 @@ The tests cover registration/login, role permissions (students can't create cour
 - Each payment method appears at checkout only once its keys are set. See `backend/.env.example`.
 
 ## Deployment
-- **Backend (Render):** create a Blueprint from `render.yaml`. Set `OPENAI_API_KEY`, `CORS_ALLOWED_ORIGINS` and `CSRF_TRUSTED_ORIGINS` (your Vercel URL), `FRONTEND_URL` (also your Vercel URL), the `EMAIL_*` SMTP settings, and the Flutterwave, PayPal and bank details you use. `build.sh` applies the committed migrations on each deploy.
+- **Backend (Render):** create a Blueprint from `render.yaml`. Set `ANTHROPIC_API_KEY`, `CORS_ALLOWED_ORIGINS` and `CSRF_TRUSTED_ORIGINS` (your Vercel URL), `FRONTEND_URL` (also your Vercel URL), the `EMAIL_*` SMTP settings, and the Flutterwave, PayPal and bank details you use. `build.sh` applies the committed migrations on each deploy.
 - **Frontend (Vercel):** import the repo, set the root directory to `frontend`, and set `VITE_API_URL` to `https://<your-render-app>.onrender.com/api`.
 
 ## Future Improvements
