@@ -28,7 +28,7 @@ export default function Topbar({ crumbs, sidebarCollapsed, onExpandSidebar, onOp
     <header className="flex h-[76px] shrink-0 items-center gap-3 border-b border-slate-100 px-4 dark:border-white/10 sm:px-6">
       <button className="icon-btn md:hidden" onClick={onOpenMobileNav} aria-label="Open navigation"><Menu className="h-5 w-5" /></button>
       {sidebarCollapsed && (
-        <button className="icon-btn hidden lg:grid" onClick={onExpandSidebar} aria-label="Expand sidebar"><PanelLeftOpen className="h-5 w-5" /></button>
+        <button className="icon-btn hidden md:grid" onClick={onExpandSidebar} aria-label="Expand sidebar"><PanelLeftOpen className="h-5 w-5" /></button>
       )}
       <nav aria-label="Breadcrumb" className="hidden min-w-0 flex-1 sm:block">
         <ol className="flex items-center gap-2 text-sm">

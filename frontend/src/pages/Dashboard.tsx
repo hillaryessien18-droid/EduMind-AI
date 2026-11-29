@@ -86,8 +86,8 @@ export default function Dashboard() {
         </div>
       )}
 
-      <div className="grid gap-4 lg:grid-cols-3">
-        <section className="card p-5 lg:col-span-2">
+      <div className="grid gap-4 xl:grid-cols-3">
+        <section className="card min-w-0 p-5 xl:col-span-2">
           <div className="mb-4 flex items-center justify-between">
             <h2 className="font-semibold">Weekly study activity</h2>
             <span className="flex items-center gap-1 text-xs text-slate-500"><Clock className="h-3.5 w-3.5" /> {stats.learning_minutes} min total</span>
@@ -141,7 +141,7 @@ export default function Dashboard() {
                 <div className="h-2 rounded-full bg-slate-100 dark:bg-white/10">
                   <div className="h-2 rounded-full bg-gradient-to-r from-brand-500 to-accent-500" style={{ width: `${c.percent}%` }} />
                 </div>
-                <div className="mt-4 grid gap-4 md:grid-cols-3">
+                <div className="mt-4 grid gap-4 sm:grid-cols-2 lg:grid-cols-3">
                   <AssessmentList kind="quiz" items={c.assessments.filter((a) => a.kind === "quiz")} />
                   <AssessmentList kind="test" items={c.assessments.filter((a) => a.kind === "test")} />
                   <div>

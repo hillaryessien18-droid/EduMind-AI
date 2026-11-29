@@ -8,7 +8,7 @@ import Topbar, { type Crumb } from "./Topbar";
 import VerifyEmailBanner from "./VerifyEmailBanner";
 
 const TITLES: Record<string, string> = {
-  dashboard: "Progress", courses: "Courses", learning: "My Learning", gradebook: "Gradebook",
+  dashboard: "Dashboard", courses: "Courses", learning: "My Learning", gradebook: "Gradebook",
   tutor: "AI Tutor", settings: "Settings", generator: "Course Generator", flashcards: "Flashcards",
   documents: "Documents", planner: "Study Planner", analytics: "Analytics", notifications: "Notifications",
   payments: "Payment", quizzes: "Quiz",
@@ -23,7 +23,7 @@ function crumbsFor(pathname: string): Crumb[] {
 }
 
 const MOBILE_LINKS = [
-  ["/dashboard", "Progress"], ["/courses", "Courses"], ["/learning", "My Learning"], ["/gradebook", "Gradebook"],
+  ["/dashboard", "Dashboard"], ["/courses", "Courses"], ["/learning", "My Learning"], ["/gradebook", "Gradebook"],
   ["/tutor", "AI Tutor"], ["/settings", "Settings"],
 ] as const;
 
@@ -32,13 +32,17 @@ export default function AppLayout() {
   const [collapsed, setCollapsed] = useState(false);
   const [mobileOpen, setMobileOpen] = useState(false);
   useEffect(() => setMobileOpen(false), [pathname]);
+  // The tutor manages its own scrolling (message list + pinned input), so it gets the whole area.
+  const fullBleed = pathname.startsWith("/tutor");
 
   return (
-    <div className="min-h-screen p-0 sm:p-4 lg:p-8">
-      <div className="mx-auto flex h-screen max-w-[1440px] overflow-hidden bg-white shadow-shell dark:bg-navy-800/60 sm:h-[calc(100vh-2rem)] sm:rounded-[28px] lg:h-[calc(100vh-4rem)]">
+    // dvh, not vh: on phones and laptops with browser bars, 100vh is taller than what's visible
+    // and cuts off the bottom of every page.
+    <div className="h-dvh p-0 sm:p-3 xl:p-5">
+      <div className="mx-auto flex h-full max-w-[1600px] overflow-hidden bg-white shadow-shell dark:bg-navy-800 sm:rounded-2xl sm:border sm:border-slate-200 dark:sm:border-white/10">
         <IconRail />
         {!collapsed && <SectionSidebar onCollapse={() => setCollapsed(true)} />}
-        <div className="flex min-w-0 flex-1 flex-col">
+        <div className="flex min-h-0 min-w-0 flex-1 flex-col">
           <Topbar
             crumbs={crumbsFor(pathname)}
             sidebarCollapsed={collapsed}
@@ -46,7 +50,7 @@ export default function AppLayout() {
             onOpenMobileNav={() => setMobileOpen(true)}
           />
           <VerifyEmailBanner />
-          <main className="flex-1 overflow-y-auto px-4 py-6 sm:px-6">
+          <main className={fullBleed ? "flex min-h-0 flex-1 overflow-hidden" : "min-h-0 flex-1 overflow-y-auto overflow-x-hidden px-4 py-6 sm:px-6"}>
             <Outlet />
           </main>
         </div>

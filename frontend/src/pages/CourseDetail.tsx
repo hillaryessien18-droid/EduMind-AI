@@ -129,7 +129,7 @@ export default function CourseDetail() {
         </p>
       )}
 
-      <div className="grid gap-4 lg:grid-cols-3">
+      <div className="grid gap-4 xl:grid-cols-3">
         <aside className="card p-4">
           <h2 className="font-semibold">Course outline</h2>
           {lessons.length > 0 && (
@@ -156,7 +156,7 @@ export default function CourseDetail() {
             </div>
           ))}
         </aside>
-        <section className="card p-6 lg:col-span-2">
+        <section className="card min-w-0 p-6 xl:col-span-2">
           {active ? (
             <>
               <div className="mb-4 flex items-center justify-between gap-3">

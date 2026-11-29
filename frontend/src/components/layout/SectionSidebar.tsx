@@ -10,7 +10,7 @@ import type { Category } from "../../lib/types";
 const primary = [
   { to: "/courses", icon: LibraryBig, label: "Courses" },
   { to: "/learning", icon: GraduationCap, label: "My Learning" },
-  { to: "/dashboard", icon: Layers, label: "Progress" },
+  { to: "/dashboard", icon: Layers, label: "Dashboard" },
   { to: "/gradebook", icon: ClipboardList, label: "Gradebook" },
 ];
 
@@ -56,7 +56,8 @@ export default function SectionSidebar({ onCollapse }: { onCollapse: () => void 
   };
 
   return (
-    <aside className="hidden w-[222px] shrink-0 flex-col bg-slate-50/80 px-3 py-5 dark:bg-white/[0.02] lg:flex">
+    // Shown from tablet width up; scrolls on short screens instead of pushing items off the bottom.
+    <aside className="hidden w-[208px] shrink-0 flex-col overflow-y-auto border-r border-slate-100 bg-canvas px-3 py-5 dark:border-white/10 dark:bg-white/[0.02] md:flex xl:w-[222px]">
       <div className="mb-5 flex items-center justify-between px-1">
         <h2 className="text-[17px] font-semibold text-slate-900 dark:text-white">Courses &amp; Learning</h2>
         <button onClick={onCollapse} className="grid h-6 w-6 place-items-center rounded-full border border-slate-300 text-slate-500 hover:bg-white dark:border-white/20" aria-label="Collapse sidebar">
@@ -116,7 +117,7 @@ export default function SectionSidebar({ onCollapse }: { onCollapse: () => void 
       </div>
 
       {!promoHidden && (
-        <div className="mt-auto rounded-2xl border border-slate-200 bg-white p-4 dark:border-white/10 dark:bg-navy-800">
+        <div className="mt-auto shrink-0 rounded-2xl border border-slate-200 bg-white p-4 dark:border-white/10 dark:bg-navy-800">
           <Crown className="mb-3 h-6 w-6 text-accent-500" fill="currentColor" aria-hidden />
           <p className="text-sm font-medium text-slate-900 dark:text-white">AI-powered tutoring ✨</p>
           <p className="mt-1 text-xs leading-relaxed text-slate-500">Stuck on a topic? Ask the AI tutor for a step-by-step explanation.</p>

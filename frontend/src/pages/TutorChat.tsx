@@ -1,4 +1,4 @@
-import { Bot, Lightbulb, Plus, Send, Square, Trash2 } from "lucide-react";
+import { Bot, History, Lightbulb, Plus, Send, Square, Trash2, X } from "lucide-react";
 import { useCallback, useEffect, useRef, useState, type FormEvent } from "react";
 import ReactMarkdown from "react-markdown";
 import { useNavigate, useParams } from "react-router-dom";
@@ -40,6 +40,7 @@ export default function TutorChat() {
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState("");
   const [socratic, setSocratic] = useState(false);
+  const [historyOpen, setHistoryOpen] = useState(false);
   const abortRef = useRef<AbortController | null>(null);
   const bottomRef = useRef<HTMLDivElement>(null);
 
@@ -120,29 +121,53 @@ export default function TutorChat() {
 
   const onSubmit = (e: FormEvent) => { e.preventDefault(); send(input); };
   const last = messages[messages.length - 1];
+  const open = (path: string) => { setHistoryOpen(false); navigate(path); };
+
+  const history = (
+    <>
+      <button className="btn-primary mb-3 w-full" onClick={() => open("/tutor")}><Plus className="h-4 w-4" /> New conversation</button>
+      <ul className="min-h-0 flex-1 space-y-1 overflow-y-auto">
+        {conversations.length === 0 && <li className="px-2 py-4 text-center text-xs text-slate-400">No conversations yet</li>}
+        {conversations.map((c) => (
+          <li key={c.id} className={`group flex items-center rounded-lg ${c.id === activeId ? "bg-brand-50 dark:bg-white/10" : "hover:bg-slate-50 dark:hover:bg-white/5"}`}>
+            <button className="min-w-0 flex-1 px-3 py-2 text-left" onClick={() => open(`/tutor/${c.id}`)}>
+              <p className="truncate text-sm">{c.title}</p>
+              <p className="text-[11px] text-slate-400">{timeAgo(c.updated_at)}</p>
+            </button>
+            <button onClick={() => remove(c)} className="mr-1 rounded p-1.5 text-slate-400 hover:text-red-600 xl:opacity-0 xl:group-hover:opacity-100 xl:focus:opacity-100" aria-label={`Delete ${c.title}`}>
+              <Trash2 className="h-4 w-4" />
+            </button>
+          </li>
+        ))}
+      </ul>
+    </>
+  );
 
   return (
-    <div className="-mx-4 -my-6 flex h-[calc(100%+3rem)] sm:-mx-6">
-      <aside className="hidden w-64 shrink-0 flex-col border-r border-slate-100 p-3 dark:border-white/10 md:flex">
-        <button className="btn-primary mb-3 w-full" onClick={() => navigate("/tutor")}><Plus className="h-4 w-4" /> New conversation</button>
-        <ul className="flex-1 space-y-1 overflow-y-auto">
-          {conversations.length === 0 && <li className="px-2 py-4 text-center text-xs text-slate-400">No conversations yet</li>}
-          {conversations.map((c) => (
-            <li key={c.id} className={`group flex items-center rounded-lg ${c.id === activeId ? "bg-brand-50 dark:bg-white/10" : "hover:bg-slate-50 dark:hover:bg-white/5"}`}>
-              <button className="min-w-0 flex-1 px-3 py-2 text-left" onClick={() => navigate(`/tutor/${c.id}`)}>
-                <p className="truncate text-sm">{c.title}</p>
-                <p className="text-[11px] text-slate-400">{timeAgo(c.updated_at)}</p>
-              </button>
-              <button onClick={() => remove(c)} className="mr-1 rounded p-1.5 text-slate-400 opacity-0 hover:text-red-600 group-hover:opacity-100 focus:opacity-100" aria-label={`Delete ${c.title}`}>
-                <Trash2 className="h-4 w-4" />
-              </button>
-            </li>
-          ))}
-        </ul>
-      </aside>
+    <div className="relative flex min-h-0 min-w-0 flex-1">
+      {/* Wide screens: history beside the chat. Narrower ones keep the app menu visible and
+          open history as a panel instead, so the chat always has room. */}
+      <aside className="hidden w-64 shrink-0 flex-col border-r border-slate-100 p-3 dark:border-white/10 xl:flex">{history}</aside>
+      {historyOpen && (
+        <div className="absolute inset-0 z-20 flex xl:hidden">
+          <aside className="flex w-72 max-w-[85%] flex-col border-r border-slate-100 bg-white p-3 shadow-xl dark:border-white/10 dark:bg-navy-800" aria-label="Conversation history">
+            <div className="mb-3 flex items-center justify-between">
+              <h2 className="text-sm font-semibold">History</h2>
+              <button className="icon-btn h-8 w-8" onClick={() => setHistoryOpen(false)} aria-label="Close history"><X className="h-4 w-4" /></button>
+            </div>
+            {history}
+          </aside>
+          <button className="flex-1 bg-navy-900/30" onClick={() => setHistoryOpen(false)} aria-label="Close history" />
+        </div>
+      )}
 
-      <section className="flex min-w-0 flex-1 flex-col">
-        <div className="flex-1 overflow-y-auto px-4 py-6 sm:px-8">
+      <section className="flex min-h-0 min-w-0 flex-1 flex-col">
+        <div className="flex shrink-0 items-center gap-2 border-b border-slate-100 px-4 py-2 dark:border-white/10 xl:hidden">
+          <button className="btn-ghost h-9 px-3 text-sm" onClick={() => setHistoryOpen(true)}><History className="h-4 w-4" /> History</button>
+          <p className="min-w-0 flex-1 truncate text-sm font-medium">{current?.title ?? "New conversation"}</p>
+          <button className="btn-ghost h-9 px-3 text-sm" onClick={() => open("/tutor")}><Plus className="h-4 w-4" /> New</button>
+        </div>
+        <div className="min-h-0 flex-1 overflow-y-auto px-4 py-6 sm:px-8">
           {loading ? (
             <div className="grid h-full place-items-center"><Spinner label="Loading conversation" /></div>
           ) : messages.length === 0 && !streaming ? (
@@ -181,7 +206,7 @@ export default function TutorChat() {
           )}
         </div>
 
-        <div className="border-t border-slate-100 px-4 py-4 dark:border-white/10 sm:px-8">
+        <div className="shrink-0 border-t border-slate-100 px-4 py-3 dark:border-white/10 sm:px-8 sm:py-4">
           <div className="mx-auto max-w-3xl">
             {error && <div className="mb-3"><ErrorState message={error} /></div>}
             <form onSubmit={onSubmit} className="flex items-end gap-2">
@@ -201,7 +226,7 @@ export default function TutorChat() {
                 <button className="btn-primary h-11" disabled={!input.trim()} aria-label="Send"><Send className="h-4 w-4" /></button>
               )}
             </form>
-            <div className="mt-2 flex items-center justify-between text-xs text-slate-500">
+            <div className="mt-2 flex flex-wrap items-center justify-between gap-x-4 gap-y-1 text-xs text-slate-500">
               <label className="flex cursor-pointer items-center gap-2">
                 <input type="checkbox" checked={socratic} onChange={(e) => setSocratic(e.target.checked)} />
                 <Lightbulb className="h-3.5 w-3.5 text-amber-500" /> Socratic mode: guide me, don't tell me

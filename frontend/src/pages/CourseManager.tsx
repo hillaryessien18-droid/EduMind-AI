@@ -169,7 +169,7 @@ export default function CourseManager({ enrolledOnly = false }: { enrolledOnly?:
           action={enrolledOnly ? <Link to="/courses" className="btn-soft">Browse courses</Link> : filtersActive ? <button className="btn-soft" onClick={() => setParams({})}>Clear filters</button> : undefined}
         />
       ) : view === "grid" ? (
-        <div className={`grid gap-4 sm:grid-cols-2 xl:grid-cols-4 ${loading ? "opacity-60" : ""}`} aria-busy={loading}>
+        <div className={`grid gap-4 sm:grid-cols-2 xl:grid-cols-3 2xl:grid-cols-4 ${loading ? "opacity-60" : ""}`} aria-busy={loading}>
           {courses.map((c) => <CourseCard key={c.id} course={c} actions={actionsFor(c)} />)}
           {isLastPage && !enrolledOnly && <ExpandCatalogCard canCreate={canManage} onCreate={() => setModal("create")} />}
         </div>
