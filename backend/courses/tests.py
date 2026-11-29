@@ -1,9 +1,16 @@
+from unittest.mock import patch
+
+import cloudinary
+from django.core.files.base import ContentFile
+from django.test import SimpleTestCase
 from django.urls import reverse
 from rest_framework.test import APITestCase
 
 from accounts.models import TutorProfile, User
+from edumind.storage import CloudinaryMediaStorage
 from payments.models import Payment
 
+from . import youtube
 from .models import Category, Certificate, Course, Enrollment, Lesson, Module
 
 
@@ -165,6 +172,78 @@ class LessonAccessTests(APITestCase):
         Enrollment.objects.create(student=self.student, course=self.course)
         data = self.lesson_data(self.student)
         self.assertEqual((data["content"], data["locked"]), ("Secret sauce", False))
+
+    def test_lesson_video_is_hidden_until_enrolled(self):
+        self.lesson.video_url = "https://www.youtube.com/watch?v=kPPFNrlN3zo"
+        self.lesson.save()
+        data = self.lesson_data(self.student)
+        self.assertEqual((data["video_url"], data["video_id"]), ("", None))
+        Enrollment.objects.create(student=self.student, course=self.course)
+        self.assertEqual(self.lesson_data(self.student)["video_id"], "kPPFNrlN3zo")
+
+    def test_tutor_can_add_only_youtube_videos(self):
+        self.client.force_authenticate(self.tutor)
+        url = reverse("lesson-detail", args=[self.lesson.id])
+        res = self.client.patch(url, {"video_url": "https://youtu.be/kPPFNrlN3zo?si=abc"})
+        self.assertEqual(res.status_code, 200)
+        # Share links are stored in one canonical form.
+        self.assertEqual(res.data["video_url"], "https://www.youtube.com/watch?v=kPPFNrlN3zo")
+        res = self.client.patch(url, {"video_url": "https://evil.example.com/embed/kPPFNrlN3zo"})
+        self.assertEqual(res.status_code, 400)
+
+
+class YouTubeLinkTests(SimpleTestCase):
+    def test_parses_common_link_shapes(self):
+        for url in (
+            "https://www.youtube.com/watch?v=kPPFNrlN3zo&t=42s", "https://youtu.be/kPPFNrlN3zo",
+            "https://www.youtube.com/embed/kPPFNrlN3zo", "https://youtube.com/shorts/kPPFNrlN3zo",
+            "https://m.youtube.com/watch?v=kPPFNrlN3zo", "www.youtube.com/watch?v=kPPFNrlN3zo", "kPPFNrlN3zo",
+        ):
+            self.assertEqual(youtube.video_id(url), "kPPFNrlN3zo", url)
+
+    def test_rejects_other_sites_and_bad_ids(self):
+        for url in ("https://vimeo.com/123", "https://youtube.com.evil.com/watch?v=kPPFNrlN3zo",
+                    "https://www.youtube.com/watch?v=short", "https://www.youtube.com/", ""):
+            self.assertIsNone(youtube.video_id(url), url)
+
+    def test_every_demo_lesson_has_a_video(self):
+        from courses.demo_content import COURSES
+        from courses.demo_content.videos import VIDEOS
+
+        for spec in COURSES:
+            for _, lessons in spec["modules"]:
+                for title, *_ in lessons:
+                    self.assertIsNotNone(youtube.video_id(VIDEOS[spec["title"]].get(title, "")), title)
+
+
+class CloudinaryStorageTests(SimpleTestCase):
+    def setUp(self):
+        cloudinary.config(cloud_name="demo-cloud", api_key="k", api_secret="s")
+
+    @patch("cloudinary.uploader.upload")
+    def test_saves_images_under_a_unique_short_name(self, upload):
+        upload.return_value = {"secure_url": "https://res.cloudinary.com/demo-cloud/image/upload/v17/edumind/course_thumbnails/x.jpg"}
+        name = CloudinaryMediaStorage().save("course_thumbnails/" + "a" * 90 + ".jpg", ContentFile(b"img"))
+        self.assertEqual(name, "image/upload/v17/edumind/course_thumbnails/x.jpg")
+        kwargs = upload.call_args.kwargs
+        self.assertEqual(kwargs["resource_type"], "image")
+        self.assertRegex(kwargs["public_id"], r"^edumind/course_thumbnails/a{24}-[0-9a-f]{8}$")
+
+    @patch("cloudinary.uploader.upload")
+    def test_pdfs_are_raw_files_with_their_extension(self, upload):
+        upload.return_value = {"secure_url": "https://res.cloudinary.com/demo-cloud/raw/upload/v1/edumind/payment_proofs/r.pdf"}
+        CloudinaryMediaStorage().save("payment_proofs/receipt.pdf", ContentFile(b"%PDF"))
+        self.assertEqual(upload.call_args.kwargs["resource_type"], "raw")
+        self.assertTrue(upload.call_args.kwargs["public_id"].endswith(".pdf"))
+
+    def test_image_urls_are_optimised(self):
+        url = CloudinaryMediaStorage().url("image/upload/v17/edumind/avatars/a.jpg")
+        self.assertEqual(url, "https://res.cloudinary.com/demo-cloud/image/upload/f_auto,q_auto/v17/edumind/avatars/a.jpg")
+
+    @patch("cloudinary.uploader.destroy")
+    def test_delete_uses_public_id(self, destroy):
+        CloudinaryMediaStorage().delete("image/upload/v17/edumind/avatars/a.jpg")
+        destroy.assert_called_once_with("edumind/avatars/a", resource_type="image", invalidate=True)
 
 
 class SeedAssessmentsTests(APITestCase):

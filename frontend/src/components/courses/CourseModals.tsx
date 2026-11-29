@@ -147,10 +147,10 @@ interface ImportShape {
   title: string;
   description?: string;
   level?: string;
-  modules?: { title: string; lessons?: { title: string; content?: string; estimated_minutes?: number }[] }[];
+  modules?: { title: string; lessons?: { title: string; content?: string; video_url?: string; estimated_minutes?: number }[] }[];
 }
 
-/** Imports a course from a JSON file: { title, description, modules: [{ title, lessons: [{ title, content }] }] } */
+/** Imports a course from a JSON file: { title, description, modules: [{ title, lessons: [{ title, content, video_url }] }] } */
 export function ImportCourseModal({ onClose, onImported }: { onClose: () => void; onImported: () => void }) {
   const [error, setError] = useState("");
   const [busy, setBusy] = useState(false);
@@ -178,7 +178,7 @@ export function ImportCourseModal({ onClose, onImported }: { onClose: () => void
       for (const [mi, m] of (preview.modules ?? []).entries()) {
         const { data: mod } = await api.post("/modules/", { course: course.id, title: m.title, order: mi });
         for (const [li, l] of (m.lessons ?? []).entries()) {
-          await api.post("/lessons/", { module: mod.id, title: l.title, content: l.content ?? "", estimated_minutes: l.estimated_minutes ?? 10, order: li });
+          await api.post("/lessons/", { module: mod.id, title: l.title, content: l.content ?? "", video_url: l.video_url ?? "", estimated_minutes: l.estimated_minutes ?? 10, order: li });
         }
       }
       onImported();

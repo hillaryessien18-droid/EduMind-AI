@@ -7,6 +7,7 @@ set DATABASE_URL to a PostgreSQL URL in production.
 from datetime import timedelta
 from pathlib import Path
 import os
+import sys
 
 import dj_database_url
 from dotenv import load_dotenv
@@ -168,7 +169,25 @@ if not DEBUG:
         "staticfiles": {"BACKEND": "whitenoise.storage.CompressedManifestStaticFilesStorage"},
     }
 
+# --- Media storage ---------------------------------------------------------
+# With CLOUDINARY_URL (cloudinary://<key>:<secret>@<cloud name>) uploads go to Cloudinary;
+# without it they stay in MEDIA_ROOT. Tests always use the local disk so they never upload.
+CLOUDINARY_URL = os.getenv("CLOUDINARY_URL", "")
+if CLOUDINARY_URL and "test" not in sys.argv[1:2]:
+    STORAGES = {
+        **globals().get("STORAGES", {"staticfiles": {"BACKEND": "django.contrib.staticfiles.storage.StaticFilesStorage"}}),
+        "default": {"BACKEND": "edumind.storage.CloudinaryMediaStorage"},
+    }
+
 # --- AI provider -----------------------------------------------------------
+# "groq" (default): free tier, no card needed. Works with any OpenAI-compatible API by changing
+# GROQ_BASE_URL and GROQ_MODEL, e.g. Google Gemini (https://generativelanguage.googleapis.com/v1beta/openai)
+# or OpenRouter (https://openrouter.ai/api/v1). "anthropic": Claude, paid per token.
+AI_PROVIDER = os.getenv("AI_PROVIDER", "groq").lower()
+GROQ_API_KEY = os.getenv("GROQ_API_KEY", "")
+GROQ_BASE_URL = os.getenv("GROQ_BASE_URL", "https://api.groq.com/openai/v1").rstrip("/")
+GROQ_MODEL = os.getenv("GROQ_MODEL", "llama-3.3-70b-versatile")
+
 ANTHROPIC_API_KEY = os.getenv("ANTHROPIC_API_KEY", "")
 ANTHROPIC_MODEL = os.getenv("ANTHROPIC_MODEL", "claude-opus-5-5")
 # low | medium | high | xhigh | max: higher is more thorough but slower and costlier.

@@ -5,6 +5,7 @@ import ReactMarkdown from "react-markdown";
 import { Link, useParams, useSearchParams } from "react-router-dom";
 import CourseCover from "../components/courses/CourseCover";
 import CourseSchedule from "../components/courses/CourseSchedule";
+import LessonVideo from "../components/courses/LessonVideo";
 import TutorCard from "../components/courses/TutorCard";
 import CheckoutModal from "../components/payments/CheckoutModal";
 import { ErrorState, Spinner, Toast, type ToastMessage } from "../components/ui/States";
@@ -172,7 +173,10 @@ export default function CourseDetail() {
                   )}
                 </div>
               ) : (
-                <div className="prose-chat text-sm leading-relaxed"><ReactMarkdown>{active.content || "_This lesson has no content yet._"}</ReactMarkdown></div>
+                <>
+                  {active.video_id && <LessonVideo videoId={active.video_id} title={active.title} />}
+                  <div className="prose-chat text-sm leading-relaxed"><ReactMarkdown>{active.content || "_This lesson has no content yet._"}</ReactMarkdown></div>
+                </>
               )}
               {course.is_enrolled && (
                 <button className="btn-primary mt-6" disabled={active.completed} onClick={() => complete(active)}>

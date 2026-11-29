@@ -17,7 +17,7 @@ describe("CourseCard", () => {
     expect(screen.getByText("Introduction to UI/UX Design")).toBeInTheDocument();
     expect(screen.getByText("Tony Stark")).toBeInTheDocument();
     expect(screen.getByText("50% off")).toBeInTheDocument();
-    expect(screen.getByText("$50")).toBeInTheDocument();
+    expect(screen.getByText("₦50")).toBeInTheDocument();
     expect(screen.getByRole("link", { name: "View Details" })).toHaveAttribute("href", "/courses/1");
   });
 });

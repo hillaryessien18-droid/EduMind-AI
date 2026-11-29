@@ -1,6 +1,8 @@
+import json
 from types import SimpleNamespace
 from unittest import mock
 
+import httpx
 from django.test import override_settings
 from django.urls import reverse
 from rest_framework.test import APITestCase
@@ -36,7 +38,7 @@ class TutorServiceTests(APITestCase):
         self.assertIn("Maths", msgs[0]["content"])
 
 
-@override_settings(ANTHROPIC_API_KEY="test-key")
+@override_settings(AI_PROVIDER="anthropic", ANTHROPIC_API_KEY="test-key")
 class TutorApiTests(APITestCase):
     def setUp(self):
         self.user = User.objects.create_user(email="s@example.com", password="x")
@@ -87,3 +89,62 @@ class TutorApiTests(APITestCase):
         self.assertEqual(self.client.get(reverse("conversation-detail", args=[theirs.id])).status_code, 404)
         self.assertEqual(self.client.delete(reverse("conversation-detail", args=[theirs.id])).status_code, 404)
         self.assertEqual(self.client.get(reverse("conversation-list")).data["count"], 0)
+
+
+def sse(*chunks):
+    return "".join(f"data: {json.dumps(c)}\n\n" for c in chunks) + "data: [DONE]\n\n"
+
+
+@override_settings(AI_PROVIDER="groq", GROQ_API_KEY="gsk-test", GROQ_MODEL="llama-test", ANTHROPIC_MAX_RETRIES=1)
+class FreeTutorApiTests(APITestCase):
+    """The default free provider, spoken to over the OpenAI-compatible chat completions API."""
+
+    def setUp(self):
+        self.user = User.objects.create_user(email="s@example.com", password="x")
+        self.client.force_authenticate(self.user)
+        self.convo = AIConversation.objects.create(user=self.user)
+        self.requests = []
+
+    def stream_with(self, *responses):
+        replies = iter(responses)
+
+        def handler(request):
+            self.requests.append(request)
+            status, body = next(replies)
+            return httpx.Response(status, text=body, headers={"content-type": "text/event-stream"})
+
+        client = httpx.Client(base_url="https://ai.test/v1", transport=httpx.MockTransport(handler))
+        with mock.patch("tutor.services.ai_client.get_client", return_value=client), mock.patch("tutor.views.get_client"):
+            res = self.client.post(reverse("conversation-messages", args=[self.convo.id]), {"content": "Explain recursion"})
+            return b"".join(res.streaming_content).decode()
+
+    def test_streams_reply_with_usage_and_no_cost(self):
+        body = self.stream_with((200, sse(
+            {"choices": [{"delta": {"content": "Recursion is "}}]},
+            {"choices": [{"delta": {"content": f"a function calling itself.\n{FOLLOW_UP_MARKER}\nA?"}}]},
+            {"choices": [], "x_groq": {"usage": {"prompt_tokens": 20, "completion_tokens": 9}}},
+        )))
+        self.assertIn("event: done", body)
+        sent = json.loads(self.requests[0].content)
+        self.assertEqual((sent["model"], sent["stream"], sent["messages"][0]["role"]), ("llama-test", True, "system"))
+        self.assertEqual(self.convo.messages.get(role="assistant").content, "Recursion is a function calling itself.")
+        log = AIUsageLog.objects.get()
+        self.assertEqual((log.model, log.prompt_tokens, log.completion_tokens, log.estimated_cost_usd), ("llama-test", 20, 9, 0))
+
+    def test_rate_limit_is_retried_then_explained(self):
+        body = self.stream_with((429, "slow down"), (429, "slow down"))
+        self.assertEqual(len(self.requests), 2)
+        self.assertIn("event: error", body)
+        self.assertIn("busy right now", body)
+        self.assertFalse(AIUsageLog.objects.get().success)
+
+    def test_bad_key_is_a_provider_error(self):
+        body = self.stream_with((401, '{"error": {"message": "Invalid API Key"}}'))
+        self.assertEqual(len(self.requests), 1)  # Not retried.
+        self.assertIn("unavailable right now", body)
+
+    @override_settings(GROQ_API_KEY="")
+    def test_missing_key_returns_503(self):
+        res = self.client.post(reverse("conversation-messages", args=[self.convo.id]), {"content": "hi"})
+        self.assertEqual(res.status_code, 503)
+        self.assertIn("GROQ_API_KEY", res.data["detail"])

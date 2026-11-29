@@ -1,5 +1,6 @@
 from rest_framework import serializers
 
+from . import youtube
 from .models import Category, Certificate, Course, Enrollment, Lesson, LessonProgress, Module
 
 
@@ -56,18 +57,29 @@ def course_unlocked(context, course) -> bool:
 class LessonSerializer(serializers.ModelSerializer):
     completed = serializers.SerializerMethodField()
     locked = serializers.SerializerMethodField()
+    video_id = serializers.SerializerMethodField()
 
     class Meta:
         model = Lesson
-        fields = ["id", "module", "title", "content", "estimated_minutes", "order", "completed", "locked"]
+        fields = [
+            "id", "module", "title", "content", "video_url", "video_id", "estimated_minutes", "order", "completed", "locked",
+        ]
 
     def get_locked(self, obj):
         return not course_unlocked(self.context, obj.module.course)
 
+    def get_video_id(self, obj):
+        return youtube.video_id(obj.video_url)
+
+    def validate_video_url(self, value):
+        # The model validator has already rejected non-YouTube links; store one canonical form.
+        return youtube.watch_url(youtube.video_id(value)) if value else ""
+
     def to_representation(self, obj):
         data = super().to_representation(obj)
         if data["locked"]:
-            data["content"] = ""
+            data["content"] = data["video_url"] = ""
+            data["video_id"] = None
         return data
 
     def get_completed(self, obj):

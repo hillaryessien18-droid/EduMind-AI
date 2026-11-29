@@ -47,6 +47,10 @@ export interface Lesson {
   module: number;
   title: string;
   content: string;
+  /** YouTube link for the lesson video; empty when there is none or the lesson is locked. */
+  video_url: string;
+  /** The YouTube video id to embed, or null. */
+  video_id: string | null;
   estimated_minutes: number;
   order: number;
   completed: boolean;

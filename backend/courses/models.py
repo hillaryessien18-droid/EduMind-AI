@@ -7,6 +7,7 @@ from django.db import models
 from django.utils.text import slugify
 
 from .validators import validate_image_upload
+from .youtube import validate_youtube_url
 
 
 class Category(models.Model):
@@ -110,6 +111,9 @@ class Lesson(models.Model):
     module = models.ForeignKey(Module, on_delete=models.CASCADE, related_name="lessons")
     title = models.CharField(max_length=160)
     content = models.TextField(blank=True, help_text="Markdown")
+    video_url = models.URLField(
+        blank=True, validators=[validate_youtube_url], help_text="Optional YouTube link played above the lesson",
+    )
     estimated_minutes = models.PositiveSmallIntegerField(default=10)
     order = models.PositiveIntegerField(default=0)
 

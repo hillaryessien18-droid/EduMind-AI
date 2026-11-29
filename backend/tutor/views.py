@@ -47,7 +47,7 @@ class ConversationViewSet(viewsets.ModelViewSet):
         payload.is_valid(raise_exception=True)
 
         try:
-            get_client()  # fail fast with a clear 503 if not configured
+            get_client().close()  # fail fast with a clear 503 if not configured
         except AIUnavailable as exc:
             return Response({"detail": str(exc)}, status=status.HTTP_503_SERVICE_UNAVAILABLE)
 

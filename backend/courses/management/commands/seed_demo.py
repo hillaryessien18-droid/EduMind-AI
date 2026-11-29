@@ -22,7 +22,9 @@ from accounts.models import StudentProfile, TutorProfile, User
 from courses.demo_content import COURSES
 from courses.demo_content.assessments import ASSESSMENTS
 from courses.demo_content.tutors import TUTORS
+from courses.demo_content.videos import VIDEOS
 from courses.models import Category, Certificate, Course, Enrollment, Lesson, LessonProgress, Module
+from courses.youtube import watch_url
 from quizzes.grading import grade_attempt
 from quizzes.models import Answer, Question, Quiz, QuizAttempt
 
@@ -114,11 +116,21 @@ class Command(BaseCommand):
             student.set_password(password)
             student.save()
             StudentProfile.objects.create(user=student)
+        self.seed_videos()
         self.seed_learners()
         self.seed_assessments()
         self.seed_student_progress(student)
         self.seed_student_attempts(student)
         self.stdout.write(self.style.SUCCESS(f"Seeded {len(COURSES)} courses. Demo password: {password}"))
+
+    def seed_videos(self):
+        """A YouTube video for each demo lesson. Lessons that already have one keep it."""
+        lessons = Lesson.objects.filter(module__course__title__in=VIDEOS, video_url="").select_related("module__course")
+        for lesson in lessons:
+            vid = VIDEOS[lesson.module.course.title].get(lesson.title)
+            if vid:
+                lesson.video_url = watch_url(vid)
+                lesson.save(update_fields=["video_url"])
 
     def seed_learners(self):
         """Fictional learners enrolled across the catalog so course and tutor student counts aren't all zero."""
