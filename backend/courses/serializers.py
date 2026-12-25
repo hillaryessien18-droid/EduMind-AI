@@ -1,7 +1,9 @@
 import os
 
 from django.conf import settings
+from django.db import DatabaseError, transaction
 from rest_framework import serializers
+from rest_framework.exceptions import NotFound
 
 from . import youtube
 from .validators import validate_resource_upload
@@ -229,6 +231,8 @@ class LessonResourceSerializer(serializers.ModelSerializer):
 
     def validate(self, attrs):
         upload = attrs.get("file")
+        if upload and self.instance is not None:
+            raise serializers.ValidationError({"file": "To replace a file, delete it and upload the new one."})
         if upload:
             name = clean_filename(upload.name)
             attrs["file_name"] = name
@@ -237,16 +241,20 @@ class LessonResourceSerializer(serializers.ModelSerializer):
                 attrs["title"] = os.path.splitext(name)[0][:160] or "Session file"
         elif self.instance is None:
             raise serializers.ValidationError({"file": "Choose a file to upload."})
-        lesson = attrs.get("lesson") or getattr(self.instance, "lesson", None)
-        if self.instance is None and lesson and lesson.resources.count() >= settings.LESSON_RESOURCES_PER_LESSON:
-            raise serializers.ValidationError(f"A lesson can have at most {settings.LESSON_RESOURCES_PER_LESSON} files.")
         return attrs
 
     def update(self, instance, validated_data):
-        validated_data.pop("file", None)  # replace a file by deleting it and uploading a new one
-        validated_data.pop("file_name", None)
-        validated_data.pop("file_size", None)
-        return super().update(instance, validated_data)
+        for field in ("title", "order"):
+            if field in validated_data:
+                setattr(instance, field, validated_data[field])
+        try:
+            # update_fields makes Django UPDATE only: a row deleted meanwhile is not re-inserted.
+            # The savepoint keeps the request's transaction usable if that happens (PostgreSQL).
+            with transaction.atomic():
+                instance.save(update_fields=[f for f in ("title", "order") if f in validated_data] or ["title"])
+        except DatabaseError:
+            raise NotFound("This file was deleted.") from None
+        return instance
 
 
 def clean_filename(name: str) -> str:

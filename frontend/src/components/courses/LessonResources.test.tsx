@@ -25,7 +25,8 @@ describe("LessonResources", () => {
 
   it("lists the session's files and downloads through a short-lived link", async () => {
     post.mockResolvedValue({ data: { url: "https://files.example/signed?token=abc", file_name: "week1.pdf" } });
-    const click = vi.spyOn(HTMLAnchorElement.prototype, "click").mockImplementation(() => {});
+    const clicked: HTMLAnchorElement[] = [];
+    const click = vi.spyOn(HTMLAnchorElement.prototype, "click").mockImplementation(function (this: HTMLAnchorElement) { clicked.push(this); });
     render(<LessonResources lesson={lesson()} canManage={false} onChanged={vi.fn()} onMessage={vi.fn()} />);
     expect(screen.getByText("Session files")).toBeInTheDocument();
     expect(screen.getByText("PDF · 2.4 MB · week1.pdf")).toBeInTheDocument();
@@ -35,6 +36,10 @@ describe("LessonResources", () => {
     fireEvent.click(screen.getByRole("button", { name: "Download Week 1 slides" }));
     await waitFor(() => expect(click).toHaveBeenCalled());
     expect(post).toHaveBeenCalledWith("/lesson-resources/11/download/");
+    // The browser is sent to exactly the short-lived link the API returned, with the original file name.
+    expect(clicked[0].href).toBe("https://files.example/signed?token=abc");
+    expect(clicked[0].getAttribute("download")).toBe("week1.pdf");
+    expect(document.body.contains(clicked[0])).toBe(false);
     click.mockRestore();
   });
 

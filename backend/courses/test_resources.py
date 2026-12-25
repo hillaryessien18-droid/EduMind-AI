@@ -11,12 +11,19 @@ from django.urls import reverse
 from rest_framework.test import APIClient, APITestCase
 
 from accounts.models import User
-from edumind.storage import CloudinaryPrivateStorage, PrivateFileSystemStorage
+from edumind.storage import CloudinaryMediaStorage, CloudinaryPrivateStorage, PrivateFileSystemStorage
 
 from .models import Course, Enrollment, Lesson, LessonResource, Module
 
 PDF = b"%PDF-1.7\n1 0 obj<<>>endobj\ntrailer<<>>\n%%EOF\n"
 DOCX = b"PK\x03\x04" + b"\x00" * 60
+
+
+class CloudinaryMediaStorageStub(CloudinaryMediaStorage):
+    """Passes the command's "is Cloudinary configured" check without any network call."""
+
+    def _save(self, name, content):
+        raise AssertionError("public storage must not be used for session files")
 
 
 def upload(name="Week 1 slides.pdf", data=PDF, content_type="application/pdf"):
@@ -74,7 +81,12 @@ class LessonResourceTests(APITestCase):
         self.assertIn("don't match", str(res.data))
         self.assertEqual(self.add_file(name="empty.txt", data=b"", content_type="text/plain").status_code, 400)
         with override_settings(LESSON_RESOURCE_MAX_MB=1):
-            self.assertEqual(self.add_file(data=PDF + b"0" * (1024 * 1024)).status_code, 400)
+            # refused from the declared size before the body is read
+            self.assertEqual(self.add_file(data=PDF + b"0" * (2 * 1024 * 1024)).status_code, 413)
+            # just over the limit but within the form allowance: caught by the validator
+            res = self.add_file(data=PDF + b"0" * (1024 * 1024))
+            self.assertEqual(res.status_code, 400)
+            self.assertIn("too large", str(res.data))
         self.assertEqual(self.add_file(name="worksheet.docx", data=DOCX).status_code, 201)
         self.assertEqual(self.add_file(name="notes.md", data=b"# Notes\n- x = 2", content_type="text/markdown").status_code, 201)
 
@@ -185,23 +197,108 @@ class LessonResourceTests(APITestCase):
         self.course.save()
         self.assertEqual(self.download_link(self.student).status_code, 404)
 
+    # --- review fixes ------------------------------------------------------------------
+    def test_unpublishing_a_course_closes_already_issued_links(self):
+        self.add_file()
+        url = self.download_link(self.student).data["url"]
+        self.course.status = "draft"
+        self.course.save()
+        self.assertEqual(APIClient().get(url).status_code, 404)
+
+    def test_replacing_a_file_by_patch_is_refused(self):
+        rid = self.add_file().data["id"]
+        res = self.client.patch(reverse("lesson-resource-detail", args=[rid]), {"file": upload(name="new.pdf")}, format="multipart")
+        self.assertEqual(res.status_code, 400)
+        self.assertIn("delete it and upload", str(res.data))
+        self.assertEqual(LessonResource.objects.get().file_name, "Week 1 slides.pdf")
+
+    def test_an_update_never_resurrects_a_deleted_file(self):
+        from .serializers import LessonResourceSerializer
+        self.add_file()
+        resource = LessonResource.objects.get()
+        serializer = LessonResourceSerializer(resource, data={"title": "Renamed"}, partial=True)
+        self.assertTrue(serializer.is_valid(), serializer.errors)
+        LessonResource.objects.filter(pk=resource.pk).delete()
+        from rest_framework.exceptions import NotFound
+        with self.assertRaises(NotFound):
+            serializer.save()
+        self.assertFalse(LessonResource.objects.exists())
+
+    def test_storage_errors_on_delete_do_not_fail_the_request(self):
+        rid = self.add_file().data["id"]
+        with patch.object(PrivateFileSystemStorage, "delete", side_effect=OSError("disk busy")), \
+                self.assertLogs("courses.models", "ERROR"), self.captureOnCommitCallbacks(execute=True):
+            self.assertEqual(self.client.delete(reverse("lesson-resource-detail", args=[rid])).status_code, 204)
+        self.assertFalse(LessonResource.objects.exists())
+
+    def test_a_failed_database_save_removes_the_stored_file(self):
+        from django.db import IntegrityError
+        with patch.object(LessonResource, "save", side_effect=IntegrityError("boom")), self.assertLogs("django.request", "ERROR"):
+            with self.assertRaises(IntegrityError):
+                self.add_file()
+        import os
+        stored = [f for _, _, files in os.walk(self.private_dir) for f in files]
+        self.assertEqual(stored, [])
+
+    def test_files_stored_before_cloudinary_was_enabled_use_their_own_storage(self):
+        self.add_file()
+        resource = LessonResource.objects.get()
+        LessonResource.objects.filter(pk=resource.pk).update(file="private:edumind/lesson_resources/1/abc/notes.pdf")
+        with patch.object(CloudinaryPrivateStorage, "signed_download_url", return_value="https://api.cloudinary.com/x") as sign:
+            res = self.download_link(self.student)
+        self.assertEqual(res.data["url"], "https://api.cloudinary.com/x")
+        sign.assert_called_once()
+        LessonResource.objects.filter(pk=resource.pk).update(file=resource.file.name)  # a local name: streamed locally
+        self.assertIn("/api/lesson-resources/", self.download_link(self.student).data["url"])
+
+    def test_media_command_moves_local_session_files_to_private_cloudinary(self):
+        from io import StringIO
+
+        from django.core.management import call_command
+        self.add_file()
+        local = LessonResource.objects.get().file.name
+        with patch("courses.management.commands.upload_media_to_cloudinary.default_storage", CloudinaryMediaStorageStub()), \
+                patch.object(CloudinaryPrivateStorage, "save", return_value="private:edumind/x/notes.pdf") as save:
+            call_command("upload_media_to_cloudinary", stdout=StringIO())
+        save.assert_called_once()
+        self.assertEqual(save.call_args.args[0], local)
+        self.assertEqual(LessonResource.objects.get().file.name, "private:edumind/x/notes.pdf")
+
 
 class CloudinaryPrivateStorageTests(APITestCase):
-    def test_uploads_privately_and_signs_expiring_download_links(self):
+    def setUp(self):
         import cloudinary
         cloudinary.config(cloud_name="demo", api_key="123", api_secret="secret")
+
+    def test_uploads_privately_with_a_readable_file_name(self):
         storage = CloudinaryPrivateStorage()
         with patch("cloudinary.uploader.upload") as up:
-            name = storage.save("lesson_resources/7/Week 1.pdf", SimpleUploadedFile("Week 1.pdf", PDF))
+            name = storage.save("lesson_resources/7/Week 1_slides.pdf", SimpleUploadedFile("Week 1_slides.pdf", PDF))
         kwargs = up.call_args.kwargs
         self.assertEqual((kwargs["resource_type"], kwargs["type"]), ("raw", "private"))
-        self.assertTrue(name.startswith("private:edumind/lesson_resources/7/week-1-") and name.endswith(".pdf"))
+        self.assertRegex(name, r"^private:edumind/lesson_resources/7/[0-9a-f]{16}/week-1-slides\.pdf$")
+        self.assertEqual(kwargs["public_id"], name.removeprefix("private:"))
         self.assertEqual(storage.url(name), "")
-        url = storage.signed_download_url(name, filename="Week 1.pdf", expires_in=300)
-        self.assertTrue(url.startswith("https://api.cloudinary.com/v1_1/demo/raw/download?"))
-        self.assertIn("type=private", url)
-        self.assertIn("signature=", url)
-        self.assertIn("expires_at=", url)
         with patch("cloudinary.uploader.destroy") as destroy:
             storage.delete(name)
         destroy.assert_called_once_with(name.removeprefix("private:"), resource_type="raw", type="private", invalidate=True)
+
+    def test_download_links_carry_a_valid_signature_and_expiry(self):
+        from urllib.parse import parse_qs, urlparse
+
+        import cloudinary.utils
+        name = "private:edumind/lesson_resources/7/3f9c2a7b1d4e6f80/week-1-slides.pdf"
+        before = int(time.time())
+        url = CloudinaryPrivateStorage().signed_download_url(name, expires_in=300)
+        parsed = urlparse(url)
+        self.assertEqual((parsed.scheme, parsed.netloc, parsed.path), ("https", "api.cloudinary.com", "/v1_1/demo/raw/download"))
+        q = {k: v[0] for k, v in parse_qs(parsed.query).items()}
+        self.assertEqual(q["public_id"], name.removeprefix("private:"))
+        self.assertEqual(q["type"], "private")
+        self.assertEqual(q["attachment"], "1")
+        self.assertEqual(q["api_key"], "123")
+        self.assertTrue(before + 300 <= int(q["expires_at"]) <= int(time.time()) + 300)
+        signed = {k: v for k, v in q.items() if k not in ("signature", "api_key")}
+        self.assertEqual(q["signature"], cloudinary.utils.api_sign_request(signed, "secret"))
+        tampered = dict(signed, public_id="edumind/lesson_resources/8/other.pdf")
+        self.assertNotEqual(q["signature"], cloudinary.utils.api_sign_request(tampered, "secret"))

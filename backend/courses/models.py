@@ -1,3 +1,4 @@
+import logging
 import secrets
 from decimal import Decimal
 
@@ -8,7 +9,7 @@ from django.db.models.signals import post_delete
 from django.dispatch import receiver
 from django.utils.text import slugify
 
-from edumind.storage import private_resource_storage
+from edumind.storage import private_resource_storage, storage_for_name
 
 from .validators import RESOURCE_TYPES, resource_extension, validate_image_upload, validate_resource_upload
 from .youtube import validate_youtube_url
@@ -132,6 +133,9 @@ class Lesson(models.Model):
         return self.title
 
 
+logger = logging.getLogger(__name__)
+
+
 def lesson_resource_path(instance, filename):
     return f"lesson_resources/{instance.lesson_id or 'new'}/{filename}"
 
@@ -177,10 +181,19 @@ class LessonResource(models.Model):
 
 @receiver(post_delete, sender=LessonResource)
 def delete_resource_file(sender, instance, **kwargs):
-    """Remove the stored file too (also when a lesson, module or course is deleted)."""
-    if instance.file:
-        storage, name = instance.file.storage, instance.file.name
-        transaction.on_commit(lambda: storage.delete(name))
+    """Remove the stored file too (also when a lesson, module or course is deleted).
+    Runs after the commit; a storage error is logged, never turned into a failed request."""
+    if not instance.file:
+        return
+    name = instance.file.name
+
+    def remove():
+        try:
+            storage_for_name(name).delete(name)
+        except Exception:  # noqa: BLE001 - the row is already gone; keep the name for manual cleanup
+            logger.exception("Could not delete stored lesson resource %s", name)
+
+    transaction.on_commit(remove)
 
 
 class Enrollment(models.Model):

@@ -2,7 +2,10 @@
 
 Usage: python manage.py upload_media_to_cloudinary [--dry-run]
 Safe to re-run: files already on Cloudinary are skipped. Local copies are left in place.
+Lesson session files are uploaded as private Cloudinary assets (never public).
 """
+from pathlib import Path
+
 from django.apps import apps
 from django.conf import settings
 from django.core.files import File
@@ -10,7 +13,8 @@ from django.core.files.storage import default_storage
 from django.core.management.base import BaseCommand, CommandError
 from django.db import models
 
-from edumind.storage import CloudinaryMediaStorage, is_cloudinary_name
+from courses.models import LessonResource
+from edumind.storage import PRIVATE_PREFIX, CloudinaryMediaStorage, CloudinaryPrivateStorage, is_cloudinary_name
 
 
 class Command(BaseCommand):
@@ -23,9 +27,14 @@ class Command(BaseCommand):
         if not isinstance(default_storage, CloudinaryMediaStorage):
             raise CommandError("Set CLOUDINARY_URL in backend/.env first.")
         moved = missing = 0
+        moved_private, missing_private = self.move_private_resources(dry_run)
+        moved += moved_private
+        missing += missing_private
         for model in apps.get_models():
             fields = [f for f in model._meta.get_fields() if isinstance(f, models.FileField)]
             for field in fields:
+                if model is LessonResource:
+                    continue  # private files: handled by move_private_resources
                 rows = model.objects.exclude(**{field.name: ""}).exclude(**{f"{field.name}__isnull": True})
                 for obj in rows:
                     name = getattr(obj, field.name).name
@@ -45,3 +54,21 @@ class Command(BaseCommand):
                     moved += 1
         verb = "Would upload" if dry_run else "Uploaded"
         self.stdout.write(self.style.SUCCESS(f"{verb} {moved if not dry_run else 'the files above'}; {missing} missing."))
+
+    def move_private_resources(self, dry_run):
+        moved = missing = 0
+        storage = CloudinaryPrivateStorage()
+        for resource in LessonResource.objects.exclude(file="").exclude(file__startswith=PRIVATE_PREFIX):
+            path = Path(settings.PRIVATE_MEDIA_ROOT) / resource.file.name
+            if not path.exists():
+                missing += 1
+                self.stdout.write(self.style.WARNING(f"Missing on disk: {resource.file.name}"))
+                continue
+            self.stdout.write(f"LessonResource.file (private): {resource.file.name}")
+            if dry_run:
+                continue
+            with open(path, "rb") as f:
+                new_name = storage.save(resource.file.name, File(f))
+            LessonResource.objects.filter(pk=resource.pk).update(file=new_name)
+            moved += 1
+        return moved, missing

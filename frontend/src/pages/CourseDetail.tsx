@@ -1,5 +1,5 @@
 import { Award, BookOpen, CheckCircle2, Circle, ClipboardCheck, Clock, Lock, Users } from "lucide-react";
-import { useCallback, useEffect, useState } from "react";
+import { useCallback, useEffect, useRef, useState } from "react";
 import { isAxiosError } from "axios";
 import ReactMarkdown from "react-markdown";
 import { Link, useParams, useSearchParams } from "react-router-dom";
@@ -27,14 +27,17 @@ export default function CourseDetail() {
   const { user } = useAuth();
   const [params, setParams] = useSearchParams();
 
+  const latestLoad = useRef(0);
   const load = useCallback(() => {
     setError("");
+    const request = ++latestLoad.current;
     api.get<Course>(`/courses/${id}/`).then((r) => {
+      if (request !== latestLoad.current) return; // a newer reload is on its way; don't show stale data
       setCourse(r.data);
       // Keep the open lesson, but take its fresh copy (e.g. after a file was added).
       const all = r.data.modules?.flatMap((m) => m.lessons) ?? [];
       setActive((prev) => (prev && all.find((l) => l.id === prev.id)) ?? all[0] ?? null);
-    }).catch((e) => setError(errorMessage(e, "Course not found.")));
+    }).catch((e) => { if (request === latestLoad.current) setError(errorMessage(e, "Course not found.")); });
   }, [id]);
   useEffect(load, [load]);
   useEffect(() => setOpenedAt(Date.now()), [active?.id]);
