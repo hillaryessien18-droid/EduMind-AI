@@ -24,38 +24,52 @@ async def _reject(send):
     await send({"type": "http.response.body", "body": body})
 
 
+class _LimitedRequest:
+    """Counts body bytes for one request; past the limit it reports a disconnect so Django stops reading."""
+
+    def __init__(self, receive, send, limit):
+        self._receive, self._send, self._limit = receive, send, limit
+        self.received = 0
+        self.exceeded = False
+        self.response_started = False
+
+    async def receive(self):
+        if self.exceeded:
+            return {"type": "http.disconnect"}
+        message = await self._receive()
+        if message["type"] == "http.request":
+            self.received += len(message.get("body", b""))
+            if self.received > self._limit:
+                self.exceeded = True
+                return {"type": "http.disconnect"}
+        return message
+
+    async def send(self, message):
+        if message["type"] == "http.response.start":
+            self.response_started = True
+        await self._send(message)
+
+
+def _is_upload(scope) -> bool:
+    return scope["type"] == "http" and scope.get("method") == "POST" and scope.get("path", "").startswith(UPLOAD_PATH)
+
+
+def _declared_length(scope) -> int:
+    value = dict(scope.get("headers") or []).get(b"content-length", b"")
+    return int(value) if value.isdigit() else 0
+
+
 class LessonUploadLimitMiddleware:
     def __init__(self, app):
         self.app = app
 
     async def __call__(self, scope, receive, send):
-        if scope["type"] != "http" or scope.get("method") != "POST" or not scope.get("path", "").startswith(UPLOAD_PATH):
+        if not _is_upload(scope):
             return await self.app(scope, receive, send)
         limit = upload_limit_bytes()
-        declared = dict(scope.get("headers") or []).get(b"content-length", b"")
-        if declared.isdigit() and int(declared) > limit:
+        if _declared_length(scope) > limit:
             return await _reject(send)
-
-        received, exceeded, started = 0, False, False
-
-        async def limited_receive():
-            nonlocal received, exceeded
-            if exceeded:
-                return {"type": "http.disconnect"}
-            message = await receive()
-            if message["type"] == "http.request":
-                received += len(message.get("body", b""))
-                if received > limit:
-                    exceeded = True
-                    return {"type": "http.disconnect"}  # Django stops reading and aborts the request
-            return message
-
-        async def tracking_send(message):
-            nonlocal started
-            if message["type"] == "http.response.start":
-                started = True
-            await send(message)
-
-        await self.app(scope, limited_receive, tracking_send)
-        if exceeded and not started:
+        request = _LimitedRequest(receive, send, limit)
+        await self.app(scope, request.receive, request.send)
+        if request.exceeded and not request.response_started:
             await _reject(send)

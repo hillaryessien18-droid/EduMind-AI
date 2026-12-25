@@ -288,13 +288,16 @@ class LessonResourceViewSet(viewsets.ModelViewSet):
         self._upload_key = key
 
         # 3. Stop reading the moment a file passes the limit (catches anything the declared size hid).
+        #    Parsing happens when the serializer reads request.data; an aborted upload has no file
+        #    and fails validation, which is answered as "too large" instead.
         limiter = LessonFileSizeLimitHandler(request._request, limit=file_limit)
         request._request.upload_handlers.insert(0, limiter)
-        request.data  # noqa: B018  parse now, with the limiter in place
-        if limiter.exceeded:
-            return too_large
         try:
             return super().create(request, *args, **kwargs)
+        except drf_serializers.ValidationError:
+            if limiter.exceeded:
+                return too_large
+            raise
         except IntegrityError:
             # Two identical retries raced; the other one won.
             if existing := self._existing_upload(key):
