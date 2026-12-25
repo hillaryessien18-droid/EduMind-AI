@@ -7,10 +7,13 @@ so building a URL needs no API call. Images are served with automatic format and
 import os
 import re
 import secrets
+import time
 
 import cloudinary
 import cloudinary.uploader
-from django.core.files.storage import Storage
+import cloudinary.utils
+from django.conf import settings
+from django.core.files.storage import FileSystemStorage, Storage
 from django.utils.deconstruct import deconstructible
 from django.utils.text import slugify
 
@@ -62,3 +65,74 @@ class CloudinaryMediaStorage(Storage):
 
     def get_available_name(self, name, max_length=None):
         return name  # Uniqueness comes from the random suffix added in _save.
+
+
+# --- Private files (lesson resources) -------------------------------------------------
+# Session files are for enrolled students only, so they never get a public URL.
+# On Cloudinary they are uploaded as type "private" and fetched through short-lived signed
+# download links; locally they live outside MEDIA_ROOT, so the dev media route can't serve them.
+
+PRIVATE_PREFIX = "private:"
+
+
+@deconstructible
+class CloudinaryPrivateStorage(Storage):
+    """Stored name: "private:<public_id>" (raw resource, extension kept in the public id)."""
+
+    def _save(self, name, content):
+        directory, filename = os.path.split(name)
+        stem, ext = os.path.splitext(filename)
+        public_id = f"{FOLDER}/{directory}/{slugify(stem.replace('_', ' '))[:40] or 'file'}-{secrets.token_hex(8)}{ext.lower()}".replace("//", "/")
+        content.seek(0)
+        cloudinary.uploader.upload(content, public_id=public_id, resource_type="raw", type="private", overwrite=False)
+        return f"{PRIVATE_PREFIX}{public_id}"
+
+    def signed_download_url(self, name, *, filename: str, expires_in: int) -> str:
+        public_id = name.removeprefix(PRIVATE_PREFIX)
+        return cloudinary.utils.private_download_url(
+            public_id, "", resource_type="raw", type="private",
+            expires_at=int(time.time()) + expires_in, attachment=True,
+        )
+
+    def url(self, name):
+        return ""  # never public
+
+    def delete(self, name):
+        if name and name.startswith(PRIVATE_PREFIX):
+            cloudinary.uploader.destroy(name.removeprefix(PRIVATE_PREFIX), resource_type="raw", type="private", invalidate=True)
+
+    def exists(self, name):
+        return False
+
+    def get_available_name(self, name, max_length=None):
+        return name
+
+
+@deconstructible
+class PrivateFileSystemStorage(FileSystemStorage):
+    """Local private files under PRIVATE_MEDIA_ROOT; streamed only by the API after an access check."""
+
+    # Read the setting on each use (the field's storage is built once at import time).
+    @property
+    def base_location(self):
+        return self._value_or_setting(self._location, settings.PRIVATE_MEDIA_ROOT)
+
+    @property
+    def location(self):
+        return os.path.abspath(self.base_location)
+
+    def url(self, name):
+        return ""  # never public
+
+    def get_available_name(self, name, max_length=None):
+        directory, filename = os.path.split(name)
+        stem, ext = os.path.splitext(filename)
+        safe = slugify(stem.replace("_", " "))[:40] or "file"
+        return super().get_available_name(os.path.join(directory, f"{safe}-{secrets.token_hex(8)}{ext.lower()}"), max_length)
+
+
+def private_resource_storage():
+    """Storage for lesson resources: Cloudinary (private) in production, local disk otherwise and in tests."""
+    if settings.CLOUDINARY_URL and not settings.TESTING:
+        return CloudinaryPrivateStorage()
+    return PrivateFileSystemStorage()

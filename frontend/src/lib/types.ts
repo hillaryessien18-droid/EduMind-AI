@@ -42,6 +42,18 @@ export interface Certificate {
   issued_at: string;
 }
 
+/** A file attached to a lesson for students to download during the study session. */
+export interface LessonResource {
+  id: number;
+  title: string;
+  file_name: string;
+  /** Bytes. */
+  file_size: number;
+  /** Lower-case, without the dot, e.g. "pdf". */
+  extension: string;
+  order: number;
+}
+
 export interface Lesson {
   id: number;
   module: number;
@@ -56,6 +68,8 @@ export interface Lesson {
   completed: boolean;
   /** True until the user is enrolled (or owns the course); content is then empty. */
   locked: boolean;
+  /** Session files. Always listed; downloading needs the same access as the lesson. */
+  resources: LessonResource[];
 }
 
 export interface Module {

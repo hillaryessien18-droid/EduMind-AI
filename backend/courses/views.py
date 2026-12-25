@@ -1,8 +1,15 @@
 from datetime import timedelta
 
-from django.db.models import Count, Q, Sum
+from django.conf import settings
+from django.core import signing
+from django.db.models import Count, F, Q, Sum
+from django.http import FileResponse, Http404
+from django.urls import reverse
 from django.utils import timezone
-from rest_framework import status, viewsets
+from drf_spectacular.types import OpenApiTypes
+from drf_spectacular.utils import OpenApiParameter, extend_schema, inline_serializer
+from rest_framework import parsers, status, viewsets
+from rest_framework import serializers as drf_serializers
 from rest_framework.decorators import action
 from rest_framework.exceptions import PermissionDenied
 from rest_framework.permissions import AllowAny, IsAuthenticated
@@ -11,15 +18,17 @@ from rest_framework.views import APIView
 
 from accounts.models import User
 from accounts.permissions import IsOwnerTutorOrAdminOrReadOnly, IsTutorOrAdmin
+from edumind.storage import CloudinaryPrivateStorage
 from payments.services import has_paid, send_enrollment_email
 
-from .models import Category, Certificate, Course, Enrollment, Lesson, LessonProgress, Module
+from .models import Category, Certificate, Course, Enrollment, Lesson, LessonProgress, LessonResource, Module
 from .serializers import (
     CategorySerializer,
     CertificateSerializer,
     CourseDetailSerializer,
     CourseListSerializer,
     InstructorSerializer,
+    LessonResourceSerializer,
     LessonSerializer,
     ModuleSerializer,
     PublicCourseSerializer,
@@ -89,6 +98,8 @@ class CourseViewSet(viewsets.ModelViewSet):
             qs = qs.filter(instructor=self.request.user)
         if p.get("enrolled") == "1":
             qs = qs.filter(enrollments__student=self.request.user)
+        if self.action == "retrieve":
+            qs = qs.prefetch_related("modules__lessons__resources")
         return qs.order_by("-created_at")
 
     def perform_create(self, serializer):
@@ -173,7 +184,7 @@ class ModuleViewSet(viewsets.ModelViewSet):
 
     def get_queryset(self):
         courses = visible_courses(self.request.user)
-        qs = Module.objects.filter(course__in=courses).prefetch_related("lessons")
+        qs = Module.objects.filter(course__in=courses).prefetch_related("lessons__resources")
         if course := self.request.query_params.get("course"):
             qs = qs.filter(course_id=course)
         return qs
@@ -196,7 +207,7 @@ class LessonViewSet(viewsets.ModelViewSet):
 
     def get_queryset(self):
         courses = visible_courses(self.request.user)
-        return Lesson.objects.filter(module__course__in=courses).select_related("module__course")
+        return Lesson.objects.filter(module__course__in=courses).select_related("module__course").prefetch_related("resources")
 
     def perform_create(self, serializer):
         course = serializer.validated_data["module"].course
@@ -217,6 +228,91 @@ class LessonViewSet(viewsets.ModelViewSet):
         progress.save()
         certificate = Certificate.issue_if_complete(request.user, lesson.course)
         return Response({"completed": True, "certificate": certificate.code if certificate else None})
+
+
+DOWNLOAD_SALT = "lesson-resource-download"
+
+
+class LessonResourceViewSet(viewsets.ModelViewSet):
+    """Files students download during a lesson (study session).
+
+    Anyone who can see the course sees the file list (like the outline); only enrolled students
+    (paid, for paid courses), the course author and admins can download. Files are stored
+    privately and handed out through short-lived links from the `download` action."""
+
+    serializer_class = LessonResourceSerializer
+    queryset = LessonResource.objects.none()  # typed path params for the API docs; real queryset below
+    pagination_class = None
+    parser_classes = [parsers.MultiPartParser, parsers.FormParser, parsers.JSONParser]
+
+    def get_permissions(self):
+        if self.action in ("list", "retrieve", "download"):
+            return super().get_permissions()
+        return [IsTutorOrAdmin(), IsOwnerTutorOrAdminOrReadOnly()]
+
+    def get_queryset(self):
+        courses = visible_courses(self.request.user)
+        qs = LessonResource.objects.filter(lesson__module__course__in=courses).select_related("lesson__module__course")
+        if lesson := self.request.query_params.get("lesson"):
+            qs = qs.filter(lesson_id=lesson) if lesson.isdigit() else qs.none()
+        return qs
+
+    def perform_create(self, serializer):
+        course = serializer.validated_data["lesson"].course
+        if not (self.request.user.is_platform_admin or course.instructor == self.request.user):
+            raise PermissionDenied("You can only add files to your own courses.")
+        serializer.save(uploaded_by=self.request.user)
+
+    @extend_schema(request=None, responses=inline_serializer("ResourceDownloadLink", {
+        "url": drf_serializers.URLField(), "file_name": drf_serializers.CharField(), "expires_in": drf_serializers.IntegerField(),
+    }))
+    @action(detail=True, methods=["post"])
+    def download(self, request, pk=None):
+        resource = self.get_object()
+        if not resource.course.is_unlocked_for(request.user):
+            return Response({"detail": "Enroll in this course to download its session files."}, status=status.HTTP_403_FORBIDDEN)
+        LessonResource.objects.filter(pk=resource.pk).update(download_count=F("download_count") + 1)
+        ttl = settings.LESSON_RESOURCE_LINK_SECONDS
+        storage = resource.file.storage
+        if isinstance(storage, CloudinaryPrivateStorage):
+            url = storage.signed_download_url(resource.file.name, filename=resource.file_name, expires_in=ttl)
+        else:
+            token = signing.TimestampSigner(salt=DOWNLOAD_SALT).sign(f"{resource.pk}:{request.user.pk}")
+            url = request.build_absolute_uri(reverse("lesson-resource-file", args=[resource.pk])) + f"?token={token}"
+        return Response({"url": url, "file_name": resource.file_name, "expires_in": ttl})
+
+
+class LessonResourceFileView(APIView):
+    """Streams a locally stored session file. The signed token from `download` is the
+    credential (a plain link can't carry the JWT); it names the file and the user and expires."""
+
+    permission_classes = [AllowAny]
+    authentication_classes = []
+
+    @extend_schema(parameters=[OpenApiParameter("token", str, required=True)], responses={(200, "application/octet-stream"): OpenApiTypes.BINARY})
+    def get(self, request, pk):
+        try:
+            value = signing.TimestampSigner(salt=DOWNLOAD_SALT).unsign(
+                request.query_params.get("token", ""), max_age=settings.LESSON_RESOURCE_LINK_SECONDS,
+            )
+            resource_id, user_id = (int(v) for v in value.split(":"))
+        except (signing.BadSignature, ValueError):
+            return Response({"detail": "This download link is invalid or has expired. Go back and click the file again."},
+                            status=status.HTTP_403_FORBIDDEN)
+        if resource_id != int(pk):
+            return Response({"detail": "This download link is invalid."}, status=status.HTTP_403_FORBIDDEN)
+        resource = LessonResource.objects.select_related("lesson__module__course").filter(pk=resource_id).first()
+        user = User.objects.filter(pk=user_id, is_active=True).first()
+        if not resource or not user or not resource.course.is_unlocked_for(user):
+            raise Http404
+        try:
+            handle = resource.file.storage.open(resource.file.name, "rb")
+        except FileNotFoundError:
+            raise Http404
+        response = FileResponse(handle, as_attachment=True, filename=resource.file_name, content_type=resource.content_type)
+        response["X-Content-Type-Options"] = "nosniff"
+        response["Cache-Control"] = "private, no-store"
+        return response
 
 
 class CertificateListView(APIView):

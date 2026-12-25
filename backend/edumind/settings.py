@@ -109,11 +109,20 @@ STATIC_URL = "static/"
 STATIC_ROOT = BASE_DIR / "staticfiles"
 MEDIA_URL = "media/"
 MEDIA_ROOT = BASE_DIR / "media"
+# Lesson resources (session files) for enrolled students: never served from MEDIA_URL.
+PRIVATE_MEDIA_ROOT = Path(os.getenv("PRIVATE_MEDIA_ROOT", BASE_DIR / "private_media"))
+TESTING = "test" in sys.argv[1:2]
 DEFAULT_AUTO_FIELD = "django.db.models.BigAutoField"
 
 # Uploads: keep files small and typed (see courses.validators).
 MAX_UPLOAD_SIZE_MB = int(os.getenv("MAX_UPLOAD_SIZE_MB", "5"))
 DATA_UPLOAD_MAX_MEMORY_SIZE = MAX_UPLOAD_SIZE_MB * 1024 * 1024
+# Session files students download (PDF slides, worksheets, code...). Cloudinary's free plan caps
+# raw files at 10 MB, so that's the default; raise it on a paid plan.
+LESSON_RESOURCE_MAX_MB = int(os.getenv("LESSON_RESOURCE_MAX_MB", "10"))
+LESSON_RESOURCES_PER_LESSON = int(os.getenv("LESSON_RESOURCES_PER_LESSON", "20"))
+# How long a download link stays valid.
+LESSON_RESOURCE_LINK_SECONDS = 300
 
 # --- REST framework -------------------------------------------------------
 REST_FRAMEWORK = {

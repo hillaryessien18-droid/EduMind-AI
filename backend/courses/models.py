@@ -3,10 +3,14 @@ from decimal import Decimal
 
 from django.conf import settings
 from django.core.validators import MaxValueValidator, MinValueValidator
-from django.db import models
+from django.db import models, transaction
+from django.db.models.signals import post_delete
+from django.dispatch import receiver
 from django.utils.text import slugify
 
-from .validators import validate_image_upload
+from edumind.storage import private_resource_storage
+
+from .validators import RESOURCE_TYPES, resource_extension, validate_image_upload, validate_resource_upload
 from .youtube import validate_youtube_url
 
 
@@ -126,6 +130,57 @@ class Lesson(models.Model):
 
     def __str__(self):
         return self.title
+
+
+def lesson_resource_path(instance, filename):
+    return f"lesson_resources/{instance.lesson_id or 'new'}/{filename}"
+
+
+class LessonResource(models.Model):
+    """A file attached to a lesson (study session) for enrolled students to download:
+    slides, worksheets, notes, starter code... Stored privately; see LessonResourceViewSet.download."""
+
+    lesson = models.ForeignKey(Lesson, on_delete=models.CASCADE, related_name="resources")
+    title = models.CharField(max_length=160)
+    file = models.FileField(
+        upload_to=lesson_resource_path, storage=private_resource_storage, max_length=255,
+        validators=[validate_resource_upload],
+    )
+    file_name = models.CharField(max_length=160, help_text="Original name, used for the download")
+    file_size = models.PositiveIntegerField(default=0)
+    content_type = models.CharField(max_length=100, blank=True)
+    order = models.PositiveIntegerField(default=0)
+    uploaded_by = models.ForeignKey(settings.AUTH_USER_MODEL, on_delete=models.SET_NULL, null=True, related_name="+")
+    download_count = models.PositiveIntegerField(default=0)
+    created_at = models.DateTimeField(auto_now_add=True)
+
+    class Meta:
+        ordering = ["order", "id"]
+
+    @property
+    def course(self):
+        return self.lesson.module.course
+
+    @property
+    def extension(self) -> str:
+        return resource_extension(self.file_name).lstrip(".")
+
+    def save(self, *args, **kwargs):
+        if self.file and not self.file_name:
+            self.file_name = self.file.name.rsplit("/", 1)[-1]
+        self.content_type = RESOURCE_TYPES.get(resource_extension(self.file_name), "application/octet-stream")
+        super().save(*args, **kwargs)
+
+    def __str__(self):
+        return f"{self.title} ({self.file_name})"
+
+
+@receiver(post_delete, sender=LessonResource)
+def delete_resource_file(sender, instance, **kwargs):
+    """Remove the stored file too (also when a lesson, module or course is deleted)."""
+    if instance.file:
+        storage, name = instance.file.storage, instance.file.name
+        transaction.on_commit(lambda: storage.delete(name))
 
 
 class Enrollment(models.Model):
