@@ -253,7 +253,9 @@ class LessonResourceSerializer(serializers.ModelSerializer):
             with transaction.atomic():
                 instance.save(update_fields=[f for f in ("title", "order") if f in validated_data] or ["title"])
         except DatabaseError:
-            raise NotFound("This file was deleted.") from None
+            if not LessonResource.objects.filter(pk=instance.pk).exists():
+                raise NotFound("This file was deleted.") from None
+            raise  # a real database problem, not a deleted row
         return instance
 
 

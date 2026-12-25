@@ -90,6 +90,12 @@ class LessonResourceTests(APITestCase):
         self.assertEqual(self.add_file(name="worksheet.docx", data=DOCX).status_code, 201)
         self.assertEqual(self.add_file(name="notes.md", data=b"# Notes\n- x = 2", content_type="text/markdown").status_code, 201)
 
+    def test_files_larger_than_the_general_request_limit_upload_fine(self):
+        # DATA_UPLOAD_MAX_MEMORY_SIZE (5 MB) doesn't count file data, so the 10 MB file limit applies.
+        res = self.add_file(name="big.pdf", data=PDF + b"0" * (7 * 1024 * 1024))
+        self.assertEqual(res.status_code, 201, res.data)
+        self.assertGreater(res.data["file_size"], 7 * 1024 * 1024)
+
     def test_file_names_are_sanitised(self):
         res = self.add_file(name='../../etc/"evil"<name>.PDF')
         self.assertEqual(res.status_code, 201, res.data)
