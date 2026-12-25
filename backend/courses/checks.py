@@ -23,14 +23,16 @@ def unmigrated_private_files_check(app_configs, databases=None, **kwargs):
         return []
     from .models import LessonResource
     from edumind.storage import PRIVATE_PREFIX
-    try:
-        local = LessonResource.objects.exclude(file="").exclude(file__startswith=PRIVATE_PREFIX).count()
-    except Exception:  # noqa: BLE001 - e.g. the table doesn't exist yet
-        return []
-    if not local:
-        return []
-    return [Warning(
-        f"{local} lesson session file(s) are still stored on local disk although CLOUDINARY_URL is set.",
-        hint="Run `python manage.py upload_media_to_cloudinary` before the local disk is wiped, or those files will be lost.",
-        id="courses.W002",
-    )]
+    warnings = []
+    for alias in databases:
+        try:
+            local = LessonResource.objects.using(alias).exclude(file="").exclude(file__startswith=PRIVATE_PREFIX).count()
+        except Exception:  # noqa: BLE001 - e.g. the table doesn't exist yet
+            continue
+        if local:
+            warnings.append(Warning(
+                f"{local} lesson session file(s) in database '{alias}' are still stored on local disk although CLOUDINARY_URL is set.",
+                hint="Run `python manage.py upload_media_to_cloudinary` before the local disk is wiped, or those files will be lost.",
+                id="courses.W002",
+            ))
+    return warnings

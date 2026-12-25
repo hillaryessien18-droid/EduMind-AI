@@ -79,9 +79,18 @@ class Command(BaseCommand):
         try:
             updated = model.objects.filter(pk=pk, **{field: old_name}).update(**{field: new_name})
         except Exception:
-            storage.delete(new_name)
+            # The update may have committed even though we got an error: only remove the copy
+            # if no row points at it, and always re-raise the original error.
+            try:
+                if not model.objects.filter(**{field: new_name}).exists():
+                    storage.delete(new_name)
+            except Exception:  # noqa: BLE001
+                self.stderr.write(f"Could not clean up {new_name} after a failed update; remove it manually.")
             raise
         if not updated:
-            storage.delete(new_name)
+            try:
+                storage.delete(new_name)
+            except Exception:  # noqa: BLE001
+                self.stderr.write(f"Could not remove unused copy {new_name}; remove it manually.")
             self.stdout.write(self.style.WARNING(f"Skipped {old_name}: it changed while uploading"))
         return bool(updated)

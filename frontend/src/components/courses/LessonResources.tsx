@@ -145,7 +145,8 @@ export default function LessonResources({ lesson, canManage, onChanged, onMessag
               onChange={(e) => { setFile(e.target.files?.[0] ?? null); setUploadKey(crypto.randomUUID()); }} />
           </label>
           <label className="block flex-1 text-xs font-medium text-slate-600 dark:text-slate-300">Title (optional)
-            <input maxLength={160} className="input mt-1 text-sm" placeholder="e.g. Week 1 slides" value={title} onChange={(e) => setTitle(e.target.value)} />
+            <input maxLength={160} className="input mt-1 text-sm" placeholder="e.g. Week 1 slides" value={title}
+              onChange={(e) => { setTitle(e.target.value); setUploadKey(crypto.randomUUID()); }} />
           </label>
           <button className="btn-primary shrink-0" disabled={!file || uploading}>
             <Upload className="h-4 w-4" aria-hidden /> {uploading ? "Uploading…" : "Add file"}

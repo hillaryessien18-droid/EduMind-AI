@@ -385,6 +385,68 @@ class LessonResourceTests(APITestCase):
         self.assertEqual(b"".join(res.streaming_content), PDF)
 
 
+    # --- third review round ------------------------------------------------------------
+    def test_a_reused_key_only_replays_the_same_upload(self):
+        other_lesson = Lesson.objects.create(module=self.lesson.module, title="Second session")
+        self.client.force_authenticate(self.tutor)
+        url, key = reverse("lesson-resource-list"), {"HTTP_IDEMPOTENCY_KEY": "retry-key-0123456789"}
+        first = self.client.post(url, {"lesson": self.lesson.id, "title": "Slides", "file": upload()}, format="multipart", **key)
+        self.assertEqual(first.status_code, 201)
+        same = self.client.post(url, {"lesson": self.lesson.id, "title": "Slides", "file": upload()}, format="multipart", **key)
+        self.assertEqual((same.status_code, same.data["id"]), (200, first.data["id"]))
+        moved = self.client.post(url, {"lesson": other_lesson.id, "title": "Slides", "file": upload()}, format="multipart", **key)
+        self.assertEqual(moved.status_code, 409)
+        retitled = self.client.post(url, {"lesson": self.lesson.id, "title": "Notes", "file": upload()}, format="multipart", **key)
+        self.assertEqual(retitled.status_code, 409)
+        self.assertEqual(LessonResource.objects.count(), 1)
+        self.assertFalse(other_lesson.resources.exists())
+
+    def test_upload_key_column_has_a_database_default_for_rolling_deploys(self):
+        from django.db import connection
+        field = LessonResource._meta.get_field("upload_key")
+        self.assertEqual(getattr(field.db_default, "value", field.db_default), "")
+        with connection.cursor() as c:  # an insert that omits the column, as a not-yet-restarted worker would
+            c.execute("INSERT INTO courses_lessonresource (lesson_id, title, file, file_name, file_size, content_type, "
+                      "\"order\", download_count, created_at) VALUES (%s, 'x', 'f', 'f.pdf', 1, '', 0, 0, %s)",
+                      [self.lesson.id, "2026-01-01 00:00:00"])
+        self.assertEqual(LessonResource.objects.get(title="x").upload_key, "")
+
+    def test_media_command_keeps_a_copy_the_row_may_already_point_to(self):
+        from django.db import OperationalError
+        from django.db.models.query import QuerySet
+
+        from .management.commands.upload_media_to_cloudinary import Command
+        self.add_file()
+        resource = LessonResource.objects.get()
+        real_update = QuerySet.update
+
+        def update_then_fail(qs, **kwargs):
+            real_update(qs, **kwargs)  # committed...
+            raise OperationalError("connection lost")  # ...but the client never heard back
+
+        storage = patch.object(CloudinaryPrivateStorage, "delete").start()
+        self.addCleanup(patch.stopall)
+        with patch.object(QuerySet, "update", update_then_fail), self.assertRaises(OperationalError):
+            Command().repoint(LessonResource, resource.pk, "file", resource.file.name, "private:edumind/x/new.pdf", CloudinaryPrivateStorage())
+        storage.assert_not_called()  # the row references it now, so it must stay
+
+    def test_media_command_reports_cleanup_failures_without_hiding_the_original_error(self):
+        from io import StringIO
+
+        from django.db import OperationalError
+        from django.db.models.query import QuerySet
+
+        from .management.commands.upload_media_to_cloudinary import Command
+        self.add_file()
+        resource = LessonResource.objects.get()
+        command = Command(stdout=StringIO(), stderr=StringIO())
+        with patch.object(QuerySet, "update", side_effect=OperationalError("db down")), \
+                patch.object(CloudinaryPrivateStorage, "delete", side_effect=OSError("cloud down")), \
+                self.assertRaisesMessage(OperationalError, "db down"):
+            command.repoint(LessonResource, resource.pk, "file", resource.file.name, "private:edumind/x/new.pdf", CloudinaryPrivateStorage())
+        self.assertIn("private:edumind/x/new.pdf", command.stderr._out.getvalue())
+
+
 class CloudinaryPrivateStorageTests(APITestCase):
     def setUp(self):
         import cloudinary
