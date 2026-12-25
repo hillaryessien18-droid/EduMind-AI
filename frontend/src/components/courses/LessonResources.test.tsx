@@ -56,7 +56,7 @@ describe("LessonResources", () => {
   });
 
   it("reuses the same upload key when an upload is retried", async () => {
-    post.mockRejectedValueOnce(new Error("timeout")).mockResolvedValueOnce({ data: {} });
+    post.mockRejectedValueOnce(new Error("timeout")).mockRejectedValueOnce(new Error("timeout")).mockResolvedValue({ data: {} });
     const onMessage = vi.fn();
     render(<LessonResources lesson={lesson({ resources: [] })} canManage onChanged={vi.fn()} onMessage={onMessage} />);
     fireEvent.change(screen.getByLabelText("File"), { target: { files: [new File(["%PDF"], "a.pdf")] } });
@@ -64,15 +64,21 @@ describe("LessonResources", () => {
     fireEvent.submit(form);
     await waitFor(() => expect(onMessage).toHaveBeenCalledWith(expect.any(String), true));
     fireEvent.submit(form);
-    await waitFor(() => expect(post).toHaveBeenCalledTimes(2));
+    await waitFor(() => expect(onMessage).toHaveBeenCalledTimes(2));
+    expect(post).toHaveBeenCalledTimes(2);
     const keys = post.mock.calls.map((c) => (c[2] as { headers: Record<string, string> }).headers["Idempotency-Key"]);
     expect(keys[0]).toBe(keys[1]);
-    // choosing another file starts a new upload with a new key
-    fireEvent.change(screen.getByLabelText("File"), { target: { files: [new File(["%PDF"], "b.pdf")] } });
-    post.mockResolvedValueOnce({ data: {} });
+    // editing the title before retrying makes it a different upload, with a new key
+    fireEvent.change(screen.getByLabelText("Title (optional)"), { target: { value: "Renamed" } });
     fireEvent.submit(form);
     await waitFor(() => expect(post).toHaveBeenCalledTimes(3));
-    expect((post.mock.calls[2][2] as { headers: Record<string, string> }).headers["Idempotency-Key"]).not.toBe(keys[0]);
+    const retitledKey = (post.mock.calls[2][2] as { headers: Record<string, string> }).headers["Idempotency-Key"];
+    expect(retitledKey).not.toBe(keys[0]);
+    // choosing another file starts a new upload with a new key
+    fireEvent.change(screen.getByLabelText("File"), { target: { files: [new File(["%PDF"], "b.pdf")] } });
+    fireEvent.submit(form);
+    await waitFor(() => expect(post).toHaveBeenCalledTimes(4));
+    expect((post.mock.calls[3][2] as { headers: Record<string, string> }).headers["Idempotency-Key"]).not.toBe(retitledKey);
   });
 
   it("lets the course author upload and remove files", async () => {

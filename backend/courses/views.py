@@ -283,8 +283,6 @@ class LessonResourceViewSet(viewsets.ModelViewSet):
         key = request.headers.get("Idempotency-Key", "").strip()
         if key and not IDEMPOTENCY_KEY.match(key):
             return Response({"detail": "Invalid Idempotency-Key."}, status=status.HTTP_400_BAD_REQUEST)
-        if existing := self._existing_upload(key):
-            return Response(self.get_serializer(existing).data, status=status.HTTP_200_OK)
         self._upload_key = key
 
         # 3. Stop reading the moment a file passes the limit (catches anything the declared size hid).
@@ -293,7 +291,12 @@ class LessonResourceViewSet(viewsets.ModelViewSet):
         limiter = LessonFileSizeLimitHandler(request._request, limit=file_limit)
         request._request.upload_handlers.insert(0, limiter)
         try:
-            return super().create(request, *args, **kwargs)
+            serializer = self.get_serializer(data=request.data)
+            serializer.is_valid(raise_exception=True)
+            if replay := self.perform_create_or_replay(serializer):
+                return replay
+            self.perform_create(serializer)
+            return Response(serializer.data, status=status.HTTP_201_CREATED, headers=self.get_success_headers(serializer.data))
         except drf_serializers.ValidationError:
             if limiter.exceeded:
                 return too_large
@@ -303,6 +306,17 @@ class LessonResourceViewSet(viewsets.ModelViewSet):
             if existing := self._existing_upload(key):
                 return Response(self.get_serializer(existing).data, status=status.HTTP_200_OK)
             raise
+
+    def perform_create_or_replay(self, serializer):
+        """Replay a retried upload only if it is the same upload (same lesson and title)."""
+        existing = self._existing_upload(getattr(self, "_upload_key", ""))
+        if not existing:
+            return None
+        data = serializer.validated_data
+        if existing.lesson_id == data["lesson"].id and existing.title == data["title"]:
+            return Response(self.get_serializer(existing).data, status=status.HTTP_200_OK)
+        return Response({"detail": "This Idempotency-Key was already used for a different upload."},
+                        status=status.HTTP_409_CONFLICT)
 
     def perform_create(self, serializer):
         data = dict(serializer.validated_data)

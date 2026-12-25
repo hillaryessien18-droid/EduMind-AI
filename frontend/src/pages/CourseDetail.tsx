@@ -28,11 +28,16 @@ export default function CourseDetail() {
   const [params, setParams] = useSearchParams();
 
   const latestLoad = useRef(0);
+  const currentId = useRef(id);
+  currentId.current = id;
   const load = useCallback(() => {
+    // A late callback (e.g. after enrolling) from a course you've since left must not reload it here.
+    if (id !== currentId.current) return;
     setError("");
     const request = ++latestLoad.current;
     api.get<Course>(`/courses/${id}/`).then((r) => {
-      if (request !== latestLoad.current) return; // a newer reload is on its way; don't show stale data
+      // Only the newest load for the course still on screen may update the page.
+      if (request !== latestLoad.current || id !== currentId.current) return;
       setCourse(r.data);
       // Keep the open lesson, but take its fresh copy (e.g. after a file was added).
       const all = r.data.modules?.flatMap((m) => m.lessons) ?? [];
@@ -46,8 +51,11 @@ export default function CourseDetail() {
   }, [load]);
   useEffect(() => setOpenedAt(Date.now()), [active?.id]);
   useEffect(() => {
+    let current = true; // ignore a late answer for a course you've navigated away from
     api.get<Paginated<Quiz>>("/quizzes/", { params: { course: id, page_size: 48 } })
-      .then((r) => setQuizzes(r.data.results)).catch(() => setQuizzes([]));
+      .then((r) => { if (current) setQuizzes(r.data.results); })
+      .catch(() => { if (current) setQuizzes([]); });
+    return () => { current = false; };
   }, [id]);
 
   const fail = (e: unknown) => setToast({ message: errorMessage(e), error: true });
@@ -189,7 +197,7 @@ export default function CourseDetail() {
                   <div className="prose-chat text-sm leading-relaxed"><ReactMarkdown>{active.content || "_This lesson has no content yet._"}</ReactMarkdown></div>
                 </>
               )}
-              <LessonResources lesson={active} canManage={canManage} onChanged={load}
+              <LessonResources key={active.id} lesson={active} canManage={canManage} onChanged={load}
                 onMessage={(message, error) => setToast({ message, error })} />
               {course.is_enrolled && (
                 <button className="btn-primary mt-6" disabled={active.completed} onClick={() => complete(active)}>

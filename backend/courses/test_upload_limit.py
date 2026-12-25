@@ -32,8 +32,10 @@ def run(app, scope, chunks):
     return sent, seen
 
 
-def scope(path="/api/lesson-resources/", method="POST", length=None):
+def scope(path="/api/lesson-resources/", method="POST", length=None, origin=None):
     headers = [(b"content-length", str(length).encode())] if length is not None else []
+    if origin:
+        headers.append((b"origin", origin.encode()))
     return {"type": "http", "method": method, "path": path, "headers": headers}
 
 
@@ -60,3 +62,16 @@ class UploadLimitMiddlewareTests(SimpleTestCase):
         self.assertEqual(sent[0]["status"], 201)
         sent, _ = run(None, scope(method="GET", length=self.LIMIT * 5), [b""])
         self.assertEqual(sent[0]["status"], 201)
+
+    def test_a_body_longer_than_its_declared_length_is_cut_off_there(self):
+        sent, seen = run(None, scope(length=1000), [b"x" * 600, b"x" * 600])  # 1200 bytes, declared 1000
+        self.assertTrue(seen["disconnect"])
+        self.assertLessEqual(seen["body"], 1000)
+        self.assertEqual(sent[0]["status"], 413)
+
+    @override_settings(CORS_ALLOWED_ORIGINS=["https://app.example"])
+    def test_rejections_carry_cors_headers_for_allowed_origins(self):
+        sent, _ = run(None, scope(length=self.LIMIT + 1, origin="https://app.example"), [b""])
+        self.assertIn((b"access-control-allow-origin", b"https://app.example"), sent[0]["headers"])
+        sent, _ = run(None, scope(length=self.LIMIT + 1, origin="https://evil.example"), [b""])
+        self.assertNotIn(b"access-control-allow-origin", dict(sent[0]["headers"]))
