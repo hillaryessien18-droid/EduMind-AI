@@ -39,7 +39,11 @@ export default function CourseDetail() {
       setActive((prev) => (prev && all.find((l) => l.id === prev.id)) ?? all[0] ?? null);
     }).catch((e) => { if (request === latestLoad.current) setError(errorMessage(e, "Course not found.")); });
   }, [id]);
-  useEffect(load, [load]);
+  useEffect(() => {
+    load();
+    // Leaving this course (or reloading): any response still on its way is out of date.
+    return () => { latestLoad.current += 1; };
+  }, [load]);
   useEffect(() => setOpenedAt(Date.now()), [active?.id]);
   useEffect(() => {
     api.get<Paginated<Quiz>>("/quizzes/", { params: { course: id, page_size: 48 } })

@@ -46,6 +46,9 @@ export default function LessonResources({ lesson, canManage, onChanged, onMessag
   const [uploading, setUploading] = useState(false);
   const [title, setTitle] = useState("");
   const [file, setFile] = useState<File | null>(null);
+  // One key per chosen file: retrying after a timeout reuses it, so the server returns the
+  // file it already stored instead of saving a duplicate.
+  const [uploadKey, setUploadKey] = useState("");
   const input = useRef<HTMLInputElement>(null);
   const resources = lesson.resources ?? [];
 
@@ -86,10 +89,11 @@ export default function LessonResources({ lesson, canManage, onChanged, onMessag
     body.append("file", file);
     if (title.trim()) body.append("title", title.trim());
     try {
-      await api.post("/lesson-resources/", body, { timeout: 120000 });
+      await api.post("/lesson-resources/", body, { timeout: 120000, headers: { "Idempotency-Key": uploadKey } });
       onMessage("File added. Enrolled students can download it now.");
       setTitle("");
       setFile(null);
+      setUploadKey("");
       if (input.current) input.current.value = "";
       onChanged();
     } catch (err) {
@@ -138,7 +142,7 @@ export default function LessonResources({ lesson, canManage, onChanged, onMessag
         <form onSubmit={submit} className="mt-3 flex flex-col gap-2 border-t border-slate-100 pt-3 sm:flex-row sm:items-end dark:border-white/5">
           <label className="block flex-1 text-xs font-medium text-slate-600 dark:text-slate-300">File
             <input ref={input} type="file" accept={ACCEPTED_TYPES} required className="input mt-1 text-sm"
-              onChange={(e) => setFile(e.target.files?.[0] ?? null)} />
+              onChange={(e) => { setFile(e.target.files?.[0] ?? null); setUploadKey(crypto.randomUUID()); }} />
           </label>
           <label className="block flex-1 text-xs font-medium text-slate-600 dark:text-slate-300">Title (optional)
             <input maxLength={160} className="input mt-1 text-sm" placeholder="e.g. Week 1 slides" value={title} onChange={(e) => setTitle(e.target.value)} />
