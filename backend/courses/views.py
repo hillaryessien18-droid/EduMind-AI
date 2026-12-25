@@ -2,6 +2,7 @@ from datetime import timedelta
 
 from django.conf import settings
 from django.core import signing
+from django.db import transaction
 from django.db.models import Count, F, Q, Sum
 from django.http import FileResponse, Http404
 from django.urls import reverse
@@ -18,7 +19,7 @@ from rest_framework.views import APIView
 
 from accounts.models import User
 from accounts.permissions import IsOwnerTutorOrAdminOrReadOnly, IsTutorOrAdmin
-from edumind.storage import CloudinaryPrivateStorage
+from edumind.storage import CloudinaryPrivateStorage, storage_for_name
 from payments.services import has_paid, send_enrollment_email
 
 from .models import Category, Certificate, Course, Enrollment, Lesson, LessonProgress, LessonResource, Module
@@ -257,11 +258,46 @@ class LessonResourceViewSet(viewsets.ModelViewSet):
             qs = qs.filter(lesson_id=lesson) if lesson.isdigit() else qs.none()
         return qs
 
+    def create(self, request, *args, **kwargs):
+        # Refuse oversized uploads from the declared size, before the body is read and spooled to disk.
+        limit = settings.LESSON_RESOURCE_MAX_MB * 1024 * 1024 + 64 * 1024  # file + form fields
+        try:
+            declared = int(request.META.get("CONTENT_LENGTH") or 0)
+        except ValueError:
+            declared = 0
+        if declared > limit:
+            return Response({"detail": f"File too large (max {settings.LESSON_RESOURCE_MAX_MB} MB)."},
+                            status=status.HTTP_413_REQUEST_ENTITY_TOO_LARGE)
+        return super().create(request, *args, **kwargs)
+
     def perform_create(self, serializer):
-        course = serializer.validated_data["lesson"].course
-        if not (self.request.user.is_platform_admin or course.instructor == self.request.user):
+        data = dict(serializer.validated_data)
+        lesson = data["lesson"]
+        if not (self.request.user.is_platform_admin or lesson.course.instructor == self.request.user):
             raise PermissionDenied("You can only add files to your own courses.")
-        serializer.save(uploaded_by=self.request.user)
+        upload = data.pop("file")
+        resource = LessonResource(**data, uploaded_by=self.request.user)
+        stored = False
+        try:
+            with transaction.atomic():
+                # Lock the lesson so concurrent uploads can't both pass the limit.
+                Lesson.objects.select_for_update().get(pk=lesson.pk)
+                if LessonResource.objects.filter(lesson=lesson).count() >= settings.LESSON_RESOURCES_PER_LESSON:
+                    raise drf_serializers.ValidationError(
+                        f"A lesson can have at most {settings.LESSON_RESOURCES_PER_LESSON} files."
+                    )
+                resource.file.save(upload.name, upload, save=False)
+                stored = True
+                resource.save()
+        except Exception:
+            # Don't leave a stored file behind when the database row wasn't created.
+            if stored:
+                try:
+                    resource.file.storage.delete(resource.file.name)
+                except Exception:  # noqa: BLE001
+                    pass
+            raise
+        serializer.instance = resource
 
     @extend_schema(request=None, responses=inline_serializer("ResourceDownloadLink", {
         "url": drf_serializers.URLField(), "file_name": drf_serializers.CharField(), "expires_in": drf_serializers.IntegerField(),
@@ -273,9 +309,9 @@ class LessonResourceViewSet(viewsets.ModelViewSet):
             return Response({"detail": "Enroll in this course to download its session files."}, status=status.HTTP_403_FORBIDDEN)
         LessonResource.objects.filter(pk=resource.pk).update(download_count=F("download_count") + 1)
         ttl = settings.LESSON_RESOURCE_LINK_SECONDS
-        storage = resource.file.storage
+        storage = storage_for_name(resource.file.name)
         if isinstance(storage, CloudinaryPrivateStorage):
-            url = storage.signed_download_url(resource.file.name, filename=resource.file_name, expires_in=ttl)
+            url = storage.signed_download_url(resource.file.name, expires_in=ttl)
         else:
             token = signing.TimestampSigner(salt=DOWNLOAD_SALT).sign(f"{resource.pk}:{request.user.pk}")
             url = request.build_absolute_uri(reverse("lesson-resource-file", args=[resource.pk])) + f"?token={token}"
@@ -301,12 +337,16 @@ class LessonResourceFileView(APIView):
                             status=status.HTTP_403_FORBIDDEN)
         if resource_id != int(pk):
             return Response({"detail": "This download link is invalid."}, status=status.HTTP_403_FORBIDDEN)
-        resource = LessonResource.objects.select_related("lesson__module__course").filter(pk=resource_id).first()
         user = User.objects.filter(pk=user_id, is_active=True).first()
-        if not resource or not user or not resource.course.is_unlocked_for(user):
+        resource = (
+            LessonResource.objects.select_related("lesson__module__course")
+            .filter(pk=resource_id, lesson__module__course__in=visible_courses(user)).first()
+            if user else None
+        )  # visible_courses: a course unpublished since the link was issued is closed again
+        if not resource or not resource.course.is_unlocked_for(user):
             raise Http404
         try:
-            handle = resource.file.storage.open(resource.file.name, "rb")
+            handle = storage_for_name(resource.file.name).open(resource.file.name, "rb")
         except FileNotFoundError:
             raise Http404
         response = FileResponse(handle, as_attachment=True, filename=resource.file_name, content_type=resource.content_type)

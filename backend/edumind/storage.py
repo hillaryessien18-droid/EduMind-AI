@@ -82,12 +82,15 @@ class CloudinaryPrivateStorage(Storage):
     def _save(self, name, content):
         directory, filename = os.path.split(name)
         stem, ext = os.path.splitext(filename)
-        public_id = f"{FOLDER}/{directory}/{slugify(stem.replace('_', ' '))[:40] or 'file'}-{secrets.token_hex(8)}{ext.lower()}".replace("//", "/")
+        # The random part is a folder, so the last path segment (which Cloudinary uses as the
+        # download's file name) stays readable: ".../3f9c2a7b1d4e6f80/week-1-slides.pdf".
+        safe = slugify(stem.replace("_", " "))[:60] or "file"
+        public_id = f"{FOLDER}/{directory}/{secrets.token_hex(8)}/{safe}{ext.lower()}".replace("//", "/")
         content.seek(0)
         cloudinary.uploader.upload(content, public_id=public_id, resource_type="raw", type="private", overwrite=False)
         return f"{PRIVATE_PREFIX}{public_id}"
 
-    def signed_download_url(self, name, *, filename: str, expires_in: int) -> str:
+    def signed_download_url(self, name, *, expires_in: int) -> str:
         public_id = name.removeprefix(PRIVATE_PREFIX)
         return cloudinary.utils.private_download_url(
             public_id, "", resource_type="raw", type="private",
@@ -132,7 +135,13 @@ class PrivateFileSystemStorage(FileSystemStorage):
 
 
 def private_resource_storage():
-    """Storage for lesson resources: Cloudinary (private) in production, local disk otherwise and in tests."""
+    """Storage for new lesson resources: Cloudinary (private) in production, local disk otherwise and in tests."""
     if settings.CLOUDINARY_URL and not settings.TESTING:
         return CloudinaryPrivateStorage()
     return PrivateFileSystemStorage()
+
+
+def storage_for_name(name: str):
+    """The storage that holds an existing file, judged by its stored name, so files uploaded
+    before CLOUDINARY_URL was set keep working (until upload_media_to_cloudinary moves them)."""
+    return CloudinaryPrivateStorage() if name.startswith(PRIVATE_PREFIX) else PrivateFileSystemStorage()
