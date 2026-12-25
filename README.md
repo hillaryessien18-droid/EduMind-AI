@@ -34,6 +34,7 @@ The course manager is built from this design reference:
 - Course details with modules and lessons, enrollment, and "mark lesson complete"
 - Student progress dashboard: enrolled courses, completed lessons, study minutes, day streak, quiz average, weekly activity chart, all from real records
 - AI tutor chat: streaming replies, Markdown, maths (KaTeX) and code formatting, conversation history, new/delete conversation, suggested follow-up questions, Socratic mode
+- Session files on every lesson: tutors attach slides, worksheets, notes, starter code or audio, and enrolled students download them during the session (private storage, short-lived download links)
 - Quizzes with deterministic grading (multiple choice, true/false, short answer) and a gradebook of past attempts
 - AI usage logging (tokens and estimated cost per request), AI rate limiting
 - Dark and light mode, responsive layout, loading/empty/error states
@@ -138,6 +139,8 @@ Main endpoints:
 | POST | `/api/courses/{id}/enroll/`, `/api/courses/{id}/publish/` | Enroll / toggle publish |
 | CRUD | `/api/categories/`, `/api/modules/`, `/api/lessons/` | Course structure |
 | POST | `/api/lessons/{id}/complete/` | Record lesson completion and study time |
+| GET/POST/PATCH/DELETE | `/api/lesson-resources/` (filter `lesson`) | Session files: list, upload (multipart, course author or admin), rename/reorder, delete |
+| POST | `/api/lesson-resources/{id}/download/` | A 5-minute download link (enrolled students, the author and admins) |
 | GET | `/api/dashboard/` | Progress stats for the current user |
 | CRUD | `/api/quizzes/`, POST `/api/quizzes/{id}/submit/` | Quizzes and grading |
 | GET | `/api/quiz-attempts/` | Your own attempts |
@@ -146,7 +149,7 @@ Main endpoints:
 
 ## Database Design
 - **User** (custom, email login, `role`) → one **StudentProfile** or **TutorProfile**
-- **Category** 1─* **Course** (instructor → User, status, price) 1─* **Module** 1─* **Lesson**
+- **Category** 1─* **Course** (instructor → User, status, price) 1─* **Module** 1─* **Lesson** 1─* **LessonResource** (session file: title, original name, size, type, download count)
 - **Enrollment** (User × Course, unique) and **LessonProgress** (User × Lesson, unique, completion time and study seconds)
 - **Quiz** (→ Course, optional Lesson) 1─* **Question** 1─* **Answer**; **QuizAttempt** stores score, max score and per-question results
 - **AIConversation** (→ User) 1─* **AIMessage**; **AIUsageLog** records tokens and estimated cost per AI call
@@ -182,6 +185,13 @@ The tests cover registration/login, role permissions (students can't create cour
 
 ## Lesson videos & media
 - **Videos:** every lesson can carry a YouTube link (`video_url`), played in an embedded player above the lesson text once the student is enrolled. Only YouTube links are accepted, and only the video id reaches the page. Every demo lesson ships with a video that was checked to be public and embeddable.
+- **Session files:** each lesson can have up to 20 files (`LESSON_RESOURCES_PER_LESSON`) of up to 10 MB each (`LESSON_RESOURCE_MAX_MB`; 10 MB is Cloudinary's free-plan limit for documents).
+  - **Allowed types:** PDF, Word, PowerPoint, Excel, OpenDocument, EPUB, ZIP, RTF, text, Markdown, CSV, JSON, Python, Jupyter notebooks, SQL, PNG/JPEG/WebP/GIF, MP3 and M4A. Each upload is checked by extension *and* file contents, so a renamed `.exe` is refused. Web pages, scripts and executables are never accepted.
+  - **Who can download:** files are private. Anyone who can see a course sees the file list, like the outline, but only enrolled students (paid, for paid courses), the course author and admins can download.
+  - **How downloads work:** the `download` action checks access and returns a link that expires after 5 minutes.
+    - With `CLOUDINARY_URL`, files are uploaded as Cloudinary *private* assets and the link is a signed Cloudinary download URL.
+    - Without it, files live in `backend/private_media` (outside the public media folder), and the link points to an API endpoint. That endpoint checks a signed token and the student's access again before streaming the file.
+  - **Removal:** deleting a file, lesson or course also deletes the stored files.
 - **Photos and uploads:** set `CLOUDINARY_URL` to store avatars, course photos and payment receipts on Cloudinary, served with automatic format and quality. Run `python manage.py upload_media_to_cloudinary` once to move files already on disk. Without it, files stay in `backend/media` (fine locally, but Render's disk is wiped on each deploy).
 
 ## Deployment

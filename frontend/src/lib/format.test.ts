@@ -1,6 +1,13 @@
-import { formatDuration, formatPrice, initials } from "./format";
+import { formatDuration, formatPrice, initials, formatBytes } from "./format";
 
 describe("format helpers", () => {
+  it("formats file sizes", () => {
+    expect(formatBytes(1)).toBe("1 byte");
+    expect(formatBytes(830)).toBe("830 bytes");
+    expect(formatBytes(20_480)).toBe("20 KB");
+    expect(formatBytes(2_516_582)).toBe("2.4 MB");
+  });
+
   it("formats prices", () => {
     expect(formatPrice("50.00")).toBe("₦50");
     expect(formatPrice("19.99")).toBe("₦19.99");

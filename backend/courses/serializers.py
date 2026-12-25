@@ -1,7 +1,11 @@
+import os
+
+from django.conf import settings
 from rest_framework import serializers
 
 from . import youtube
-from .models import Category, Certificate, Course, Enrollment, Lesson, LessonProgress, Module
+from .validators import validate_resource_upload
+from .models import Category, Certificate, Course, Enrollment, Lesson, LessonProgress, LessonResource, Module
 
 
 class CategorySerializer(serializers.ModelSerializer):
@@ -54,15 +58,27 @@ def course_unlocked(context, course) -> bool:
     return cache[course.pk]
 
 
+class LessonResourceSummarySerializer(serializers.ModelSerializer):
+    """What every viewer of the outline sees about a session file (the file needs access)."""
+
+    extension = serializers.CharField(read_only=True)
+
+    class Meta:
+        model = LessonResource
+        fields = ["id", "title", "file_name", "file_size", "extension", "order"]
+
+
 class LessonSerializer(serializers.ModelSerializer):
     completed = serializers.SerializerMethodField()
     locked = serializers.SerializerMethodField()
     video_id = serializers.SerializerMethodField()
+    resources = LessonResourceSummarySerializer(many=True, read_only=True)
 
     class Meta:
         model = Lesson
         fields = [
             "id", "module", "title", "content", "video_url", "video_id", "estimated_minutes", "order", "completed", "locked",
+            "resources",
         ]
 
     def get_locked(self, obj):
@@ -189,3 +205,53 @@ class EnrollmentSerializer(serializers.ModelSerializer):
     class Meta:
         model = Enrollment
         fields = ["id", "course", "enrolled_at"]
+
+
+class LessonResourceSerializer(serializers.ModelSerializer):
+    """Files attached to a lesson. Metadata only: the file itself comes from the download action."""
+
+    # Declared explicitly, so the model field's validators must be repeated here.
+    file = serializers.FileField(write_only=True, validators=[validate_resource_upload])
+    title = serializers.CharField(max_length=160, required=False, allow_blank=True)
+    extension = serializers.CharField(read_only=True)
+
+    class Meta:
+        model = LessonResource
+        fields = ["id", "lesson", "title", "file", "file_name", "file_size", "extension", "order", "download_count", "created_at"]
+        read_only_fields = ["file_name", "file_size", "download_count", "created_at"]
+
+    def get_fields(self):
+        fields = super().get_fields()
+        if self.instance is not None and not isinstance(self.instance, (list, tuple)) and hasattr(self.instance, "pk"):
+            fields["lesson"].read_only = True  # a file can't be moved to another lesson
+            fields["file"].required = False
+        return fields
+
+    def validate(self, attrs):
+        upload = attrs.get("file")
+        if upload:
+            name = clean_filename(upload.name)
+            attrs["file_name"] = name
+            attrs["file_size"] = upload.size
+            if not attrs.get("title"):
+                attrs["title"] = os.path.splitext(name)[0][:160] or "Session file"
+        elif self.instance is None:
+            raise serializers.ValidationError({"file": "Choose a file to upload."})
+        lesson = attrs.get("lesson") or getattr(self.instance, "lesson", None)
+        if self.instance is None and lesson and lesson.resources.count() >= settings.LESSON_RESOURCES_PER_LESSON:
+            raise serializers.ValidationError(f"A lesson can have at most {settings.LESSON_RESOURCES_PER_LESSON} files.")
+        return attrs
+
+    def update(self, instance, validated_data):
+        validated_data.pop("file", None)  # replace a file by deleting it and uploading a new one
+        validated_data.pop("file_name", None)
+        validated_data.pop("file_size", None)
+        return super().update(instance, validated_data)
+
+
+def clean_filename(name: str) -> str:
+    """Keep the original name readable but safe for a Content-Disposition header."""
+    base = os.path.basename(name or "").replace("\\", "/").rsplit("/", 1)[-1]
+    base = "".join(ch for ch in base if ch.isprintable() and ch not in '"<>|*?:')
+    stem, ext = os.path.splitext(base)
+    return (stem.strip()[: 160 - len(ext)] or "file") + ext.lower()

@@ -5,6 +5,7 @@ import ReactMarkdown from "react-markdown";
 import { Link, useParams, useSearchParams } from "react-router-dom";
 import CourseCover from "../components/courses/CourseCover";
 import CourseSchedule from "../components/courses/CourseSchedule";
+import LessonResources from "../components/courses/LessonResources";
 import LessonVideo from "../components/courses/LessonVideo";
 import TutorCard from "../components/courses/TutorCard";
 import CheckoutModal from "../components/payments/CheckoutModal";
@@ -30,7 +31,9 @@ export default function CourseDetail() {
     setError("");
     api.get<Course>(`/courses/${id}/`).then((r) => {
       setCourse(r.data);
-      setActive((prev) => prev ?? r.data.modules?.[0]?.lessons[0] ?? null);
+      // Keep the open lesson, but take its fresh copy (e.g. after a file was added).
+      const all = r.data.modules?.flatMap((m) => m.lessons) ?? [];
+      setActive((prev) => (prev && all.find((l) => l.id === prev.id)) ?? all[0] ?? null);
     }).catch((e) => setError(errorMessage(e, "Course not found.")));
   }, [id]);
   useEffect(load, [load]);
@@ -77,6 +80,7 @@ export default function CourseDetail() {
   if (!course) return <div className="grid place-items-center py-24"><Spinner label="Loading course" /></div>;
 
   const lessons = course.modules?.flatMap((m) => m.lessons) ?? [];
+  const canManage = user?.role === "admin" || course.instructor.id === user?.id;
   const done = lessons.filter((l) => l.completed).length;
   const selfPacedMinutes = lessons.reduce((sum, l) => sum + l.estimated_minutes, 0);
 
@@ -178,6 +182,8 @@ export default function CourseDetail() {
                   <div className="prose-chat text-sm leading-relaxed"><ReactMarkdown>{active.content || "_This lesson has no content yet._"}</ReactMarkdown></div>
                 </>
               )}
+              <LessonResources lesson={active} canManage={canManage} onChanged={load}
+                onMessage={(message, error) => setToast({ message, error })} />
               {course.is_enrolled && (
                 <button className="btn-primary mt-6" disabled={active.completed} onClick={() => complete(active)}>
                   {active.completed ? "Completed" : "Mark as complete"}

@@ -43,3 +43,13 @@ export const CATEGORY_STYLES: Record<string, { pill: string; dot: string; from: 
 };
 
 export const categoryStyle = (color?: string) => CATEGORY_STYLES[color ?? ""] ?? CATEGORY_STYLES.purple!;
+
+/** "2.4 MB", "830 KB", "12 bytes". */
+export function formatBytes(bytes: number): string {
+  if (bytes < 1024) return `${bytes} ${bytes === 1 ? "byte" : "bytes"}`;
+  const units = ["KB", "MB", "GB"];
+  let value = bytes / 1024;
+  let unit = 0;
+  while (value >= 1024 && unit < units.length - 1) { value /= 1024; unit += 1; }
+  return `${value >= 10 ? Math.round(value) : Math.round(value * 10) / 10} ${units[unit]}`;
+}
