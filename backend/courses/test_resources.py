@@ -83,9 +83,9 @@ class LessonResourceTests(APITestCase):
         with override_settings(LESSON_RESOURCE_MAX_MB=1):
             # refused from the declared size before the body is read
             self.assertEqual(self.add_file(data=PDF + b"0" * (2 * 1024 * 1024)).status_code, 413)
-            # just over the limit but within the form allowance: caught by the validator
+            # just over the limit (within the form allowance): stopped while streaming
             res = self.add_file(data=PDF + b"0" * (1024 * 1024))
-            self.assertEqual(res.status_code, 400)
+            self.assertEqual(res.status_code, 413)
             self.assertIn("too large", str(res.data))
         self.assertEqual(self.add_file(name="worksheet.docx", data=DOCX).status_code, 201)
         self.assertEqual(self.add_file(name="notes.md", data=b"# Notes\n- x = 2", content_type="text/markdown").status_code, 201)
@@ -269,6 +269,120 @@ class LessonResourceTests(APITestCase):
         save.assert_called_once()
         self.assertEqual(save.call_args.args[0], local)
         self.assertEqual(LessonResource.objects.get().file.name, "private:edumind/x/notes.pdf")
+
+
+    # --- second review round -------------------------------------------------------------
+    def test_the_upload_handler_stops_reading_at_the_limit(self):
+        from . import uploads
+        seen = []
+        original = uploads.LessonFileSizeLimitHandler.__init__
+
+        def spy(handler, *args, **kwargs):
+            original(handler, *args, **kwargs)
+            seen.append(handler)
+
+        with override_settings(LESSON_RESOURCE_MAX_MB=1), patch.object(uploads.LessonFileSizeLimitHandler, "__init__", spy):
+            res = self.add_file(data=PDF + b"0" * (1024 * 1024 + 10))
+        self.assertEqual(res.status_code, 413)
+        handler = seen[0]
+        self.assertTrue(handler.exceeded)
+        # It stopped within one chunk of the limit; the rest of the body was never read.
+        self.assertLessEqual(handler.received, 1024 * 1024 + handler.chunk_size)
+        self.assertFalse(LessonResource.objects.exists())
+        self.assertEqual([f for _, _, files in __import__("os").walk(self.private_dir) for f in files], [])
+
+    def test_a_retried_upload_returns_the_original_instead_of_a_duplicate(self):
+        self.client.force_authenticate(self.tutor)
+        url = reverse("lesson-resource-list")
+        key = {"HTTP_IDEMPOTENCY_KEY": "3f9c2a7b-1d4e-4f80-9a11-0c2d3e4f5a6b"}
+        first = self.client.post(url, {"lesson": self.lesson.id, "file": upload()}, format="multipart", **key)
+        again = self.client.post(url, {"lesson": self.lesson.id, "file": upload()}, format="multipart", **key)
+        self.assertEqual((first.status_code, again.status_code), (201, 200))
+        self.assertEqual(first.data["id"], again.data["id"])
+        self.assertEqual(LessonResource.objects.count(), 1)
+        # a new attempt (new key) is a new file; a malformed key is refused
+        other = self.client.post(url, {"lesson": self.lesson.id, "file": upload()}, format="multipart", HTTP_IDEMPOTENCY_KEY="a-different-key-123")
+        self.assertEqual(other.status_code, 201)
+        bad = self.client.post(url, {"lesson": self.lesson.id, "file": upload()}, format="multipart", HTTP_IDEMPOTENCY_KEY="no spaces!")
+        self.assertEqual(bad.status_code, 400)
+        # keys are per user: an admin reusing it doesn't get the tutor's file
+        self.client.force_authenticate(self.admin)
+        self.assertEqual(self.client.post(url, {"lesson": self.lesson.id, "file": upload()}, format="multipart", **key).status_code, 201)
+
+    def test_racing_retries_still_store_one_file(self):
+        from .views import LessonResourceViewSet
+        key = "race-key-0123456789"
+        self.client.force_authenticate(self.tutor)
+        first = self.client.post(reverse("lesson-resource-list"), {"lesson": self.lesson.id, "file": upload()},
+                                 format="multipart", HTTP_IDEMPOTENCY_KEY=key)
+        real = LessonResourceViewSet._existing_upload
+        state = {"calls": 0}
+
+        def lookup(view, k):
+            # The second request's early lookup misses (the first hadn't committed yet)...
+            state["calls"] += 1
+            return None if state["calls"] == 1 else real(view, k)
+
+        with patch.object(LessonResourceViewSet, "_existing_upload", lookup):
+            second = self.client.post(reverse("lesson-resource-list"), {"lesson": self.lesson.id, "file": upload()},
+                                      format="multipart", HTTP_IDEMPOTENCY_KEY=key)
+        self.assertEqual(second.status_code, 200)  # ...so the unique constraint catches it
+        self.assertEqual(second.data["id"], first.data["id"])
+        self.assertEqual(LessonResource.objects.count(), 1)
+        stored = [f for _, _, files in __import__("os").walk(self.private_dir) for f in files]
+        self.assertEqual(len(stored), 1)  # the loser's stored copy was removed
+
+    def test_failed_cleanup_after_a_failed_save_is_logged(self):
+        from django.db import IntegrityError
+        with patch.object(LessonResource, "save", side_effect=IntegrityError("boom")), \
+                patch.object(PrivateFileSystemStorage, "delete", side_effect=OSError("disk busy")), \
+                self.assertLogs("courses.views", "ERROR") as logs, self.assertLogs("django.request", "ERROR"):
+            with self.assertRaises(IntegrityError):
+                self.add_file()
+        self.assertIn("Could not remove stored file lesson_resources/", logs.output[0])
+
+    def test_media_command_removes_its_copy_when_the_row_changed_meanwhile(self):
+        from io import StringIO
+
+        from django.core.management import call_command
+        self.add_file()
+        resource = LessonResource.objects.get()
+
+        def save_and_change(name, content):
+            LessonResource.objects.filter(pk=resource.pk).update(file="lesson_resources/changed.pdf")  # e.g. a concurrent run
+            return "private:edumind/x/copy.pdf"
+
+        with patch("courses.management.commands.upload_media_to_cloudinary.default_storage", CloudinaryMediaStorageStub()), \
+                patch.object(CloudinaryPrivateStorage, "save", side_effect=save_and_change), \
+                patch.object(CloudinaryPrivateStorage, "delete") as delete:
+            out = StringIO()
+            call_command("upload_media_to_cloudinary", stdout=out)
+        delete.assert_called_once_with("private:edumind/x/copy.pdf")
+        self.assertIn("changed while uploading", out.getvalue())
+        self.assertEqual(LessonResource.objects.get().file.name, "lesson_resources/changed.pdf")
+
+    def test_warns_when_cloudinary_is_on_but_files_are_still_local(self):
+        from django.core.checks import Tags, run_checks
+        self.add_file()
+        with override_settings(CLOUDINARY_URL="cloudinary://key:secret@demo"):
+            ids = [m.id for m in run_checks(tags=[Tags.database], databases=["default"])]
+            self.assertIn("courses.W002", ids)
+            self.assertNotIn("courses.W002", [m.id for m in run_checks()])  # needs `check --database`
+        LessonResource.objects.update(file="private:edumind/x/notes.pdf")
+        with override_settings(CLOUDINARY_URL="cloudinary://key:secret@demo"):
+            self.assertNotIn("courses.W002", [m.id for m in run_checks(tags=[Tags.database], databases=["default"])])
+
+    def test_switching_on_cloudinary_keeps_existing_local_files_downloadable(self):
+        from edumind.storage import private_resource_storage
+        self.add_file()
+        with override_settings(CLOUDINARY_URL="cloudinary://key:secret@demo", TESTING=False):
+            self.assertIsInstance(private_resource_storage(), CloudinaryPrivateStorage)  # new uploads go to Cloudinary...
+            with patch.object(CloudinaryPrivateStorage, "signed_download_url") as sign:
+                link = self.download_link(self.student)
+            sign.assert_not_called()  # ...but this local file is still served from local disk
+            res = APIClient().get(link.data["url"])
+        self.assertEqual(res.status_code, 200)
+        self.assertEqual(b"".join(res.streaming_content), PDF)
 
 
 class CloudinaryPrivateStorageTests(APITestCase):

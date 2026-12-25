@@ -50,8 +50,8 @@ class Command(BaseCommand):
                         continue
                     with open(path, "rb") as f:
                         new_name = default_storage.save(name, File(f))
-                    model.objects.filter(pk=obj.pk).update(**{field.name: new_name})
-                    moved += 1
+                    if self.repoint(model, obj.pk, field.name, name, new_name, default_storage):
+                        moved += 1
         verb = "Would upload" if dry_run else "Uploaded"
         self.stdout.write(self.style.SUCCESS(f"{verb} {moved if not dry_run else 'the files above'}; {missing} missing."))
 
@@ -69,6 +69,19 @@ class Command(BaseCommand):
                 continue
             with open(path, "rb") as f:
                 new_name = storage.save(resource.file.name, File(f))
-            LessonResource.objects.filter(pk=resource.pk).update(file=new_name)
-            moved += 1
+            if self.repoint(LessonResource, resource.pk, "file", resource.file.name, new_name, storage):
+                moved += 1
         return moved, missing
+
+    def repoint(self, model, pk, field, old_name, new_name, storage) -> bool:
+        """Point the row at the uploaded copy only if it still names the old file; otherwise
+        (deleted, changed, or moved by a concurrent run) remove the copy so nothing is orphaned."""
+        try:
+            updated = model.objects.filter(pk=pk, **{field: old_name}).update(**{field: new_name})
+        except Exception:
+            storage.delete(new_name)
+            raise
+        if not updated:
+            storage.delete(new_name)
+            self.stdout.write(self.style.WARNING(f"Skipped {old_name}: it changed while uploading"))
+        return bool(updated)

@@ -9,6 +9,8 @@ from pathlib import Path
 import os
 import sys
 
+from corsheaders.defaults import default_headers as cors_default_headers
+
 import dj_database_url
 from dotenv import load_dotenv
 
@@ -163,6 +165,8 @@ SPECTACULAR_SETTINGS = {
 
 # --- CORS / CSRF -----------------------------------------------------------
 CORS_ALLOWED_ORIGINS = env_list("CORS_ALLOWED_ORIGINS", "http://localhost:5173")
+# Idempotency-Key: sent with lesson-file uploads so a retried upload isn't stored twice.
+CORS_ALLOW_HEADERS = (*cors_default_headers, "idempotency-key")
 CSRF_TRUSTED_ORIGINS = env_list("CSRF_TRUSTED_ORIGINS", "http://localhost:5173")
 
 # --- Production security ---------------------------------------------------

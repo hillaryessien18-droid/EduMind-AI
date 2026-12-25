@@ -156,10 +156,17 @@ class LessonResource(models.Model):
     order = models.PositiveIntegerField(default=0)
     uploaded_by = models.ForeignKey(settings.AUTH_USER_MODEL, on_delete=models.SET_NULL, null=True, related_name="+")
     download_count = models.PositiveIntegerField(default=0)
+    # Client-generated key per upload attempt: a retried upload returns the original instead of a duplicate.
+    upload_key = models.CharField(max_length=64, blank=True, default="", editable=False)
     created_at = models.DateTimeField(auto_now_add=True)
 
     class Meta:
         ordering = ["order", "id"]
+        constraints = [
+            models.UniqueConstraint(
+                fields=["uploaded_by", "upload_key"], condition=~models.Q(upload_key=""), name="unique_resource_upload_key",
+            ),
+        ]
 
     @property
     def course(self):

@@ -55,6 +55,26 @@ describe("LessonResources", () => {
     expect(container).toBeEmptyDOMElement();
   });
 
+  it("reuses the same upload key when an upload is retried", async () => {
+    post.mockRejectedValueOnce(new Error("timeout")).mockResolvedValueOnce({ data: {} });
+    const onMessage = vi.fn();
+    render(<LessonResources lesson={lesson({ resources: [] })} canManage onChanged={vi.fn()} onMessage={onMessage} />);
+    fireEvent.change(screen.getByLabelText("File"), { target: { files: [new File(["%PDF"], "a.pdf")] } });
+    const form = screen.getByRole("button", { name: "Add file" }).closest("form")!;
+    fireEvent.submit(form);
+    await waitFor(() => expect(onMessage).toHaveBeenCalledWith(expect.any(String), true));
+    fireEvent.submit(form);
+    await waitFor(() => expect(post).toHaveBeenCalledTimes(2));
+    const keys = post.mock.calls.map((c) => (c[2] as { headers: Record<string, string> }).headers["Idempotency-Key"]);
+    expect(keys[0]).toBe(keys[1]);
+    // choosing another file starts a new upload with a new key
+    fireEvent.change(screen.getByLabelText("File"), { target: { files: [new File(["%PDF"], "b.pdf")] } });
+    post.mockResolvedValueOnce({ data: {} });
+    fireEvent.submit(form);
+    await waitFor(() => expect(post).toHaveBeenCalledTimes(3));
+    expect((post.mock.calls[2][2] as { headers: Record<string, string> }).headers["Idempotency-Key"]).not.toBe(keys[0]);
+  });
+
   it("lets the course author upload and remove files", async () => {
     post.mockResolvedValue({ data: {} });
     del.mockResolvedValue({});
@@ -69,8 +89,9 @@ describe("LessonResources", () => {
     // jsdom's constraint validation can't see files set programmatically, so submit the form directly.
     fireEvent.submit(screen.getByRole("button", { name: "Add file" }).closest("form")!);
     await waitFor(() => expect(onChanged).toHaveBeenCalled());
-    const [url, body] = post.mock.calls[0] as [string, FormData];
+    const [url, body, config] = post.mock.calls[0] as [string, FormData, { headers: Record<string, string> }];
     expect(url).toBe("/lesson-resources/");
+    expect(config.headers["Idempotency-Key"]).toMatch(/^[0-9a-f-]{36}$/);
     expect(body.get("lesson")).toBe("7");
     expect((body.get("file") as File).name).toBe("notes.pdf");
     expect(body.get("title")).toBe("Lecture notes");

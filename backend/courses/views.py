@@ -2,7 +2,10 @@ from datetime import timedelta
 
 from django.conf import settings
 from django.core import signing
-from django.db import transaction
+import logging
+import re
+
+from django.db import IntegrityError, transaction
 from django.db.models import Count, F, Q, Sum
 from django.http import FileResponse, Http404
 from django.urls import reverse
@@ -23,6 +26,7 @@ from edumind.storage import CloudinaryPrivateStorage, storage_for_name
 from payments.services import has_paid, send_enrollment_email
 
 from .models import Category, Certificate, Course, Enrollment, Lesson, LessonProgress, LessonResource, Module
+from .uploads import LessonFileSizeLimitHandler
 from .serializers import (
     CategorySerializer,
     CertificateSerializer,
@@ -231,7 +235,9 @@ class LessonViewSet(viewsets.ModelViewSet):
         return Response({"completed": True, "certificate": certificate.code if certificate else None})
 
 
+logger = logging.getLogger(__name__)
 DOWNLOAD_SALT = "lesson-resource-download"
+IDEMPOTENCY_KEY = re.compile(r"^[A-Za-z0-9_-]{8,64}$")
 
 
 class LessonResourceViewSet(viewsets.ModelViewSet):
@@ -258,17 +264,42 @@ class LessonResourceViewSet(viewsets.ModelViewSet):
             qs = qs.filter(lesson_id=lesson) if lesson.isdigit() else qs.none()
         return qs
 
+    def _existing_upload(self, key):
+        return LessonResource.objects.filter(uploaded_by=self.request.user, upload_key=key).first() if key else None
+
     def create(self, request, *args, **kwargs):
-        # Refuse oversized uploads from the declared size, before the body is read and spooled to disk.
-        limit = settings.LESSON_RESOURCE_MAX_MB * 1024 * 1024 + 64 * 1024  # file + form fields
+        too_large = Response({"detail": f"File too large (max {settings.LESSON_RESOURCE_MAX_MB} MB)."},
+                             status=status.HTTP_413_REQUEST_ENTITY_TOO_LARGE)
+        file_limit = settings.LESSON_RESOURCE_MAX_MB * 1024 * 1024
+        # 1. Refuse from the declared size, before any of the body is read.
         try:
             declared = int(request.META.get("CONTENT_LENGTH") or 0)
         except ValueError:
             declared = 0
-        if declared > limit:
-            return Response({"detail": f"File too large (max {settings.LESSON_RESOURCE_MAX_MB} MB)."},
-                            status=status.HTTP_413_REQUEST_ENTITY_TOO_LARGE)
-        return super().create(request, *args, **kwargs)
+        if declared > file_limit + 64 * 1024:  # file + multipart boundaries and form fields
+            return too_large
+
+        # 2. A retried upload (same Idempotency-Key) returns the original, without re-reading the file.
+        key = request.headers.get("Idempotency-Key", "").strip()
+        if key and not IDEMPOTENCY_KEY.match(key):
+            return Response({"detail": "Invalid Idempotency-Key."}, status=status.HTTP_400_BAD_REQUEST)
+        if existing := self._existing_upload(key):
+            return Response(self.get_serializer(existing).data, status=status.HTTP_200_OK)
+        self._upload_key = key
+
+        # 3. Stop reading the moment a file passes the limit (catches anything the declared size hid).
+        limiter = LessonFileSizeLimitHandler(request._request, limit=file_limit)
+        request._request.upload_handlers.insert(0, limiter)
+        request.data  # noqa: B018  parse now, with the limiter in place
+        if limiter.exceeded:
+            return too_large
+        try:
+            return super().create(request, *args, **kwargs)
+        except IntegrityError:
+            # Two identical retries raced; the other one won.
+            if existing := self._existing_upload(key):
+                return Response(self.get_serializer(existing).data, status=status.HTTP_200_OK)
+            raise
 
     def perform_create(self, serializer):
         data = dict(serializer.validated_data)
@@ -276,7 +307,7 @@ class LessonResourceViewSet(viewsets.ModelViewSet):
         if not (self.request.user.is_platform_admin or lesson.course.instructor == self.request.user):
             raise PermissionDenied("You can only add files to your own courses.")
         upload = data.pop("file")
-        resource = LessonResource(**data, uploaded_by=self.request.user)
+        resource = LessonResource(**data, uploaded_by=self.request.user, upload_key=getattr(self, "_upload_key", ""))
         stored = False
         try:
             with transaction.atomic():
@@ -294,8 +325,8 @@ class LessonResourceViewSet(viewsets.ModelViewSet):
             if stored:
                 try:
                     resource.file.storage.delete(resource.file.name)
-                except Exception:  # noqa: BLE001
-                    pass
+                except Exception:  # noqa: BLE001 - keep the original error; log the leftover for manual cleanup
+                    logger.exception("Could not remove stored file %s after a failed upload", resource.file.name)
             raise
         serializer.instance = resource
 
