@@ -38,15 +38,27 @@ const tour = [
 export default function Landing() {
   return (
     <PublicShell>
-      <section className="mx-auto max-w-6xl px-6 pb-20 pt-16 text-center">
-        <span className="rounded-full bg-brand-50 px-3 py-1 text-xs font-medium text-brand-700 dark:bg-brand-500/10 dark:text-brand-200">AI-powered learning platform</span>
-        <h1 className="mx-auto mt-6 max-w-3xl text-4xl font-semibold leading-tight text-navy-900 dark:text-white sm:text-6xl">
-          Learn Smarter. <span className="bg-linear-to-r from-brand-600 to-accent-500 bg-clip-text text-transparent">Grow Faster.</span> Achieve More.
-        </h1>
-        <p className="mx-auto mt-5 max-w-xl text-lg text-slate-500">Personal AI tutoring, interactive courses and progress tracking for students, professionals and self-learners.</p>
-        <div className="mt-8 flex justify-center gap-3">
-          <Link to="/register" className="btn-primary h-12 px-6 text-base">Start learning free</Link>
-          <Link to="/login" className="btn-soft h-12 px-6 text-base">I have an account</Link>
+      <section className="relative isolate mb-20 overflow-hidden">
+        {/* Learners studying together on laptops in a library: online learning at a glance. Photo: Unsplash. */}
+        <img
+          src="/home/hero-2000.jpg"
+          srcSet="/home/hero-1000.jpg 1000w, /home/hero-2000.jpg 2000w"
+          sizes="100vw"
+          alt=""
+          fetchPriority="high"
+          className="absolute inset-0 -z-10 h-full w-full object-cover object-[50%_80%]"
+        />
+        <div className="absolute inset-0 -z-10 bg-linear-to-br from-navy-900/85 via-navy-900/65 to-brand-700/55" />
+        <div className="mx-auto max-w-6xl px-6 py-24 text-center sm:py-32">
+          <span className="rounded-full bg-white/10 px-3 py-1 text-xs font-medium text-white ring-1 ring-white/25 backdrop-blur-sm">AI-powered learning platform</span>
+          <h1 className="mx-auto mt-6 max-w-3xl text-4xl font-semibold leading-tight text-white sm:text-6xl">
+            Learn Smarter. <span className="bg-linear-to-r from-brand-200 to-violet-300 bg-clip-text text-transparent">Grow Faster.</span> Achieve More.
+          </h1>
+          <p className="mx-auto mt-5 max-w-xl text-lg text-slate-200">Personal AI tutoring, interactive courses and progress tracking for students, professionals and self-learners.</p>
+          <div className="mt-8 flex flex-wrap justify-center gap-3">
+            <Link to="/register" className="btn-primary h-12 px-6 text-base">Start learning free</Link>
+            <Link to="/login" className="btn h-12 bg-white/10 px-6 text-base text-white ring-1 ring-white/30 backdrop-blur-sm hover:bg-white/20">I have an account</Link>
+          </div>
         </div>
       </section>
 
