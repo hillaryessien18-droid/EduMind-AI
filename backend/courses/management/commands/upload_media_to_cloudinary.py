@@ -25,7 +25,7 @@ class Command(BaseCommand):
 
     def handle(self, *args, dry_run, **options):
         if not isinstance(default_storage, CloudinaryMediaStorage):
-            raise CommandError("Set CLOUDINARY_URL in backend/.env first.")
+            raise CommandError("Set CLOUDINARY_CLOUD_NAME, CLOUDINARY_API_KEY and CLOUDINARY_API_SECRET in backend/.env first.")
         moved = missing = 0
         moved_private, missing_private = self.move_private_resources(dry_run)
         moved += moved_private

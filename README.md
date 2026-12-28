@@ -192,10 +192,10 @@ The tests cover registration/login, role permissions (students can't create cour
     - With `CLOUDINARY_URL`, files are uploaded as Cloudinary *private* assets and the link is a signed Cloudinary download URL.
     - Without it, files live in `backend/private_media` (outside the public media folder), and the link points to an API endpoint. That endpoint checks a signed token and the student's access again before streaming the file.
   - **Removal:** deleting a file, lesson or course also deletes the stored files.
-- **Photos and uploads:** set `CLOUDINARY_URL` to store avatars, course photos and payment receipts on Cloudinary, served with automatic format and quality. Run `python manage.py upload_media_to_cloudinary` once to move files already on disk. Without it, files stay in `backend/media` (fine locally, but Render's disk is wiped on each deploy).
+- **Photos and uploads:** set `CLOUDINARY_CLOUD_NAME`, `CLOUDINARY_API_KEY` and `CLOUDINARY_API_SECRET` (or a single `CLOUDINARY_URL`) to store avatars, course photos and payment receipts on Cloudinary, served with automatic format and quality. Run `python manage.py upload_media_to_cloudinary` once to move files already on disk. Without it, files stay in `backend/media` (fine locally, but Render's disk is wiped on each deploy).
 
 ## Deployment
-- **Backend (Render):** create a Blueprint from `render.yaml`. Set `GEMINI_API_KEY` (or another `AI_PROVIDER` with its key, e.g. `anthropic` with `ANTHROPIC_API_KEY`), `CLOUDINARY_URL`, `CORS_ALLOWED_ORIGINS` and `CSRF_TRUSTED_ORIGINS` (your Vercel URL), `FRONTEND_URL` (also your Vercel URL), the `EMAIL_*` SMTP settings, and the Flutterwave, PayPal and bank details you use. `build.sh` applies the committed migrations on each deploy.
+- **Backend (Render):** create a Blueprint from `render.yaml`. Set `GEMINI_API_KEY` (or another `AI_PROVIDER` with its key, e.g. `anthropic` with `ANTHROPIC_API_KEY`), the three `CLOUDINARY_*` keys, `CORS_ALLOWED_ORIGINS` and `CSRF_TRUSTED_ORIGINS` (your Vercel URL), `FRONTEND_URL` (also your Vercel URL), the `EMAIL_*` SMTP settings, and the Flutterwave, PayPal and bank details you use. `build.sh` applies the committed migrations on each deploy.
 - **Frontend (Vercel):** import the repo, set the root directory to `frontend`, and set `VITE_API_URL` to `https://<your-render-app>.onrender.com/api`.
 
 ## Future Improvements

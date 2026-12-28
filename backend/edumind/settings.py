@@ -8,6 +8,7 @@ from datetime import timedelta
 from pathlib import Path
 import os
 import sys
+from urllib.parse import quote
 
 from corsheaders.defaults import default_headers as cors_default_headers
 
@@ -188,9 +189,17 @@ if not DEBUG:
     }
 
 # --- Media storage ---------------------------------------------------------
-# With CLOUDINARY_URL (cloudinary://<key>:<secret>@<cloud name>) uploads go to Cloudinary;
-# without it they stay in MEDIA_ROOT. Tests always use the local disk so they never upload.
+# With Cloudinary credentials uploads go to Cloudinary; without them they stay in MEDIA_ROOT.
+# Give either CLOUDINARY_URL (cloudinary://<key>:<secret>@<cloud name>) or its three parts.
+# Tests always use the local disk so they never upload.
+CLOUDINARY_CLOUD_NAME = os.getenv("CLOUDINARY_CLOUD_NAME", "")
+CLOUDINARY_API_KEY = os.getenv("CLOUDINARY_API_KEY", "")
+CLOUDINARY_API_SECRET = os.getenv("CLOUDINARY_API_SECRET", "")
 CLOUDINARY_URL = os.getenv("CLOUDINARY_URL", "")
+if not CLOUDINARY_URL and CLOUDINARY_CLOUD_NAME and CLOUDINARY_API_KEY and CLOUDINARY_API_SECRET:
+    CLOUDINARY_URL = f"cloudinary://{quote(CLOUDINARY_API_KEY, safe='')}:{quote(CLOUDINARY_API_SECRET, safe='')}@{CLOUDINARY_CLOUD_NAME}"
+    # The Cloudinary SDK reads its credentials from this variable.
+    os.environ["CLOUDINARY_URL"] = CLOUDINARY_URL
 if CLOUDINARY_URL and "test" not in sys.argv[1:2]:
     STORAGES = {
         **globals().get("STORAGES", {"staticfiles": {"BACKEND": "django.contrib.staticfiles.storage.StaticFilesStorage"}}),
