@@ -126,7 +126,7 @@ Windows PowerShell commands:
 `seed_demo` creates tutors such as `tony.stark@demo.edumind.ai` and a student `student@demo.edumind.ai`, all with the password `EduMind-demo-2026` (change it with `--password`). To try importing, use **Import Course** with `docs/sample-course.json`.
 
 ## API Documentation
-- Swagger UI: `http://localhost:8000/api/docs/`
+- Swagger UI: `http://localhost:8000/api/docs/` (only when `DJANGO_DEBUG=True`; hidden in production)
 - OpenAPI schema: `http://localhost:8000/api/schema/`
 
 Main endpoints:

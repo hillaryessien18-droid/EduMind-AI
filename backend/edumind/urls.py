@@ -11,9 +11,12 @@ urlpatterns = [
     path("api/", include("quizzes.urls")),
     path("api/tutor/", include("tutor.urls")),
     path("api/payments/", include("payments.urls")),
-    path("api/schema/", SpectacularAPIView.as_view(permission_classes=[]), name="schema"),
-    path("api/docs/", SpectacularSwaggerView.as_view(url_name="schema", permission_classes=[]), name="docs"),
 ]
 
+# The API map and Swagger UI are for local development only, never the public site.
 if settings.DEBUG:
+    urlpatterns += [
+        path("api/schema/", SpectacularAPIView.as_view(permission_classes=[]), name="schema"),
+        path("api/docs/", SpectacularSwaggerView.as_view(url_name="schema", permission_classes=[]), name="docs"),
+    ]
     urlpatterns += static(settings.MEDIA_URL, document_root=settings.MEDIA_ROOT)
