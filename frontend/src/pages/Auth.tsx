@@ -9,7 +9,7 @@ import { errorMessage } from "../lib/api";
 function AuthShell({ title, subtitle, children }: { title: string; subtitle: ReactNode; children: ReactNode }) {
   return (
     <div className="grid min-h-screen lg:grid-cols-2">
-      <div className="hidden flex-col justify-between bg-gradient-to-br from-navy-900 via-navy-700 to-brand-700 p-12 text-white lg:flex">
+      <div className="hidden flex-col justify-between bg-linear-to-br from-navy-900 via-navy-700 to-brand-700 p-12 text-white lg:flex">
         <Link to="/" className="flex items-center gap-3 text-lg font-semibold"><Logo /> EduMind AI</Link>
         <div>
           <h2 className="text-4xl font-semibold leading-tight">Learn Smarter.<br />Grow Faster.<br />Achieve More.</h2>

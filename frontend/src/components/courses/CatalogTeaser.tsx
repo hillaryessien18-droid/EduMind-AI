@@ -19,7 +19,7 @@ function TeaserCard({ course }: { course: PublicCourse }) {
         <span className={`self-start rounded-md px-2 py-0.5 text-[11px] font-medium ${style.pill}`}>
           {course.category?.name ?? "General"}
         </span>
-        <h3 className="mt-2 line-clamp-2 min-h-[2.75rem] text-[17px] font-semibold leading-snug text-slate-900 dark:text-white">
+        <h3 className="mt-2 line-clamp-2 min-h-11 text-[17px] font-semibold leading-snug text-slate-900 dark:text-white">
           {course.title}
         </h3>
         <p className="mt-1 truncate text-xs text-slate-500">

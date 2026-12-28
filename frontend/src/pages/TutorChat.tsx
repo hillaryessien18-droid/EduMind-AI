@@ -134,7 +134,7 @@ export default function TutorChat() {
               <p className="truncate text-sm">{c.title}</p>
               <p className="text-[11px] text-slate-400">{timeAgo(c.updated_at)}</p>
             </button>
-            <button onClick={() => remove(c)} className="mr-1 rounded p-1.5 text-slate-400 hover:text-red-600 xl:opacity-0 xl:group-hover:opacity-100 xl:focus:opacity-100" aria-label={`Delete ${c.title}`}>
+            <button onClick={() => remove(c)} className="mr-1 rounded-sm p-1.5 text-slate-400 hover:text-red-600 xl:opacity-0 xl:group-hover:opacity-100 xl:focus:opacity-100" aria-label={`Delete ${c.title}`}>
               <Trash2 className="h-4 w-4" />
             </button>
           </li>
@@ -172,7 +172,7 @@ export default function TutorChat() {
             <div className="grid h-full place-items-center"><Spinner label="Loading conversation" /></div>
           ) : messages.length === 0 && !streaming ? (
             <div className="mx-auto flex h-full max-w-xl flex-col items-center justify-center text-center">
-              <div className="mb-4 grid h-14 w-14 place-items-center rounded-2xl bg-gradient-to-br from-brand-500 to-accent-500 text-white"><Bot className="h-7 w-7" /></div>
+              <div className="mb-4 grid h-14 w-14 place-items-center rounded-2xl bg-linear-to-br from-brand-500 to-accent-500 text-white"><Bot className="h-7 w-7" /></div>
               <h1 className="text-xl font-semibold">What would you like to learn?</h1>
               <p className="mt-1 text-sm text-slate-500">Ask anything. Turn on Socratic mode if you'd rather be guided to the answer.</p>
               <div className="mt-6 grid w-full gap-2">

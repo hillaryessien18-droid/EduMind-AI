@@ -136,7 +136,7 @@ export default function CheckoutModal({ course, onClose, onSubmitted }: {
             <p className="text-sm text-slate-500">
               Transfer exactly <b className="text-slate-900 dark:text-white">{bank.currency} {bank.amount}</b> to the account below. {details.instructions}
             </p>
-            <dl className="grid grid-cols-[auto,1fr] gap-x-4 gap-y-1.5 rounded-xl bg-slate-50 p-4 text-sm dark:bg-white/5">
+            <dl className="grid grid-cols-[auto_1fr] gap-x-4 gap-y-1.5 rounded-xl bg-slate-50 p-4 text-sm dark:bg-white/5">
               <dt className="text-slate-500">Bank</dt><dd className="font-medium">{details.bank_name}</dd>
               <dt className="text-slate-500">Account name</dt><dd className="font-medium">{details.account_name}</dd>
               <dt className="text-slate-500">Account number</dt><dd className="font-mono font-medium">{details.account_number}</dd>

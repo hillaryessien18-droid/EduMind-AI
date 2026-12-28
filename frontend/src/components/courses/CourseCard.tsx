@@ -31,7 +31,7 @@ export default function CourseCard({ course, actions }: { course: Course; action
           <div ref={ref} className="absolute right-3 top-3">
             <button
               onClick={() => setOpen((o) => !o)}
-              className="grid h-7 w-7 place-items-center rounded-md bg-white/90 text-slate-700 shadow-sm hover:bg-white"
+              className="grid h-7 w-7 place-items-center rounded-md bg-white/90 text-slate-700 shadow-xs hover:bg-white"
               aria-label={`Actions for ${course.title}`}
               aria-haspopup="menu"
               aria-expanded={open}
@@ -60,7 +60,7 @@ export default function CourseCard({ course, actions }: { course: Course; action
         <span className={`self-start rounded-md px-2 py-0.5 text-[11px] font-medium ${style.pill}`}>
           {course.category?.name ?? "General"}
         </span>
-        <h3 className="mt-2 line-clamp-2 min-h-[2.75rem] text-[17px] font-semibold leading-snug text-slate-900 dark:text-white">
+        <h3 className="mt-2 line-clamp-2 min-h-11 text-[17px] font-semibold leading-snug text-slate-900 dark:text-white">
           {course.title}
         </h3>
         <CourseSchedule course={course} className="mt-2 text-xs text-slate-500" />

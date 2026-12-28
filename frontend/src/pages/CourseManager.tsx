@@ -181,7 +181,7 @@ export default function CourseManager({ enrolledOnly = false }: { enrolledOnly?:
               <span className="flex-1 truncate font-medium">{c.title}</span>
               <span className="hidden text-sm text-slate-500 sm:inline">{c.instructor.display_name}</span>
               <span className="hidden text-sm text-slate-500 md:inline">{c.lesson_count} lessons · {c.student_count} learners</span>
-              {c.status === "draft" && <span className="rounded bg-slate-100 px-2 py-0.5 text-xs dark:bg-white/10">Draft</span>}
+              {c.status === "draft" && <span className="rounded-sm bg-slate-100 px-2 py-0.5 text-xs dark:bg-white/10">Draft</span>}
               <span className="w-16 text-right font-semibold">{formatPrice(c.price)}</span>
             </Link>
           ))}

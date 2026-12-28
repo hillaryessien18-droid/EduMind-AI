@@ -57,7 +57,7 @@ export default function SectionSidebar({ onCollapse }: { onCollapse: () => void 
 
   return (
     // Shown from tablet width up; scrolls on short screens instead of pushing items off the bottom.
-    <aside className="hidden w-[208px] shrink-0 flex-col overflow-y-auto border-r border-slate-100 bg-canvas px-3 py-5 dark:border-white/10 dark:bg-white/[0.02] md:flex xl:w-[222px]">
+    <aside className="hidden w-[208px] shrink-0 flex-col overflow-y-auto border-r border-slate-100 bg-canvas px-3 py-5 dark:border-white/10 dark:bg-white/2 md:flex xl:w-[222px]">
       <div className="mb-5 flex items-center justify-between px-1">
         <h2 className="text-[17px] font-semibold text-slate-900 dark:text-white">Courses &amp; Learning</h2>
         <button onClick={onCollapse} className="grid h-6 w-6 place-items-center rounded-full border border-slate-300 text-slate-500 hover:bg-white dark:border-white/20" aria-label="Collapse sidebar">

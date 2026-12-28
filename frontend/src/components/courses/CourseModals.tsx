@@ -123,7 +123,7 @@ export function CategoriesModal({ categories, canEdit, onClose, onChanged }: {
           <li key={c.id} className="flex items-center justify-between py-2.5 text-sm">
             <span>{c.name} <span className="text-slate-400">· {c.course_count ?? 0} courses</span></span>
             {canEdit && (
-              <button onClick={() => remove(c)} className="rounded p-1 text-slate-400 hover:text-red-600" aria-label={`Delete ${c.name}`}>
+              <button onClick={() => remove(c)} className="rounded-sm p-1 text-slate-400 hover:text-red-600" aria-label={`Delete ${c.name}`}>
                 <Trash2 className="h-4 w-4" />
               </button>
             )}

@@ -36,7 +36,7 @@ export default function Gradebook() {
               {data.results.map((a) => (
                 <tr key={a.id}>
                   <td className="p-4 font-medium">
-                    <span className="mr-2 rounded bg-slate-100 px-1.5 py-0.5 text-xs font-normal capitalize text-slate-500 dark:bg-white/10">{a.quiz_kind}</span>
+                    <span className="mr-2 rounded-sm bg-slate-100 px-1.5 py-0.5 text-xs font-normal capitalize text-slate-500 dark:bg-white/10">{a.quiz_kind}</span>
                     <Link to={`/quizzes/${a.quiz}`} className="hover:text-brand-600">{a.quiz_title}</Link>
                   </td>
                   <td className="p-4 text-slate-500">{new Date(a.submitted_at).toLocaleString()}</td>

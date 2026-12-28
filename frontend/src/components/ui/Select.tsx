@@ -11,7 +11,7 @@ export default function Select({ value, onChange, options, label }: {
       <select
         value={value}
         onChange={(e) => onChange(e.target.value)}
-        className="h-10 appearance-none rounded-lg border border-slate-200 bg-white py-0 pl-3 pr-9 text-sm text-slate-700 hover:border-slate-300 focus:border-brand-400 focus:outline-none focus:ring-2 focus:ring-brand-100 dark:border-white/10 dark:bg-navy-800 dark:text-slate-200"
+        className="h-10 appearance-none rounded-lg border border-slate-200 bg-white py-0 pl-3 pr-9 text-sm text-slate-700 hover:border-slate-300 focus:border-brand-400 focus:outline-hidden focus:ring-2 focus:ring-brand-100 dark:border-white/10 dark:bg-navy-800 dark:text-slate-200"
       >
         {options.map((o) => <option key={o.value} value={o.value}>{o.label}</option>)}
       </select>

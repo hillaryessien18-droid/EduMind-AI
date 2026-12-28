@@ -8,7 +8,7 @@ export default function LessonVideo({ videoId, title }: Readonly<{ videoId: stri
     origin: window.location.origin,
   });
   return (
-    <div className="relative mb-5 aspect-video overflow-hidden rounded-xl bg-slate-900 shadow-sm">
+    <div className="relative mb-5 aspect-video overflow-hidden rounded-xl bg-slate-900 shadow-xs">
       <iframe
         key={videoId}
         className="absolute inset-0 h-full w-full"

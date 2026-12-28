@@ -214,7 +214,7 @@ export default function About() {
           </div>
         </Section>
 
-        <section className="mb-16 rounded-3xl bg-gradient-to-br from-navy-900 via-navy-700 to-brand-700 px-8 py-12 text-center text-white">
+        <section className="mb-16 rounded-3xl bg-linear-to-br from-navy-900 via-navy-700 to-brand-700 px-8 py-12 text-center text-white">
           <MessageSquareText className="mx-auto h-8 w-8 text-brand-200" aria-hidden />
           <h2 className="mt-4 text-2xl font-semibold">{user ? "Pick up where you left off" : "Ready to start learning?"}</h2>
           <p className="mx-auto mt-2 max-w-md text-brand-100/80">

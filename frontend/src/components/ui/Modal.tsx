@@ -11,7 +11,7 @@ export default function Modal({ title, onClose, children, footer }: {
   }, [onClose]);
 
   return (
-    <div className="fixed inset-0 z-40 grid place-items-center bg-navy-900/40 p-4 backdrop-blur-sm" onMouseDown={onClose}>
+    <div className="fixed inset-0 z-40 grid place-items-center bg-navy-900/40 p-4 backdrop-blur-xs" onMouseDown={onClose}>
       <div role="dialog" aria-modal="true" aria-label={title} className="card w-full max-w-lg" onMouseDown={(e) => e.stopPropagation()}>
         <div className="flex items-center justify-between border-b border-slate-100 px-5 py-4 dark:border-white/10">
           <h2 className="font-semibold text-slate-900 dark:text-white">{title}</h2>
