@@ -104,6 +104,8 @@ class Module(models.Model):
     course = models.ForeignKey(Course, on_delete=models.CASCADE, related_name="modules")
     title = models.CharField(max_length=160)
     order = models.PositiveIntegerField(default=0)
+    # Software and resources this topic's lessons use: [{"name", "url", "description"}].
+    tools = models.JSONField(default=list, blank=True)
 
     class Meta:
         ordering = ["order", "id"]

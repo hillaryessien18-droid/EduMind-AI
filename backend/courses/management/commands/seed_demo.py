@@ -21,6 +21,7 @@ from django.utils import timezone
 from accounts.models import StudentProfile, TutorProfile, User
 from courses.demo_content import COURSES
 from courses.demo_content.assessments import ASSESSMENTS
+from courses.demo_content.tools import TOOLS
 from courses.demo_content.tutors import TUTORS
 from courses.demo_content.videos import VIDEOS
 from courses.models import Category, Certificate, Course, Enrollment, Lesson, LessonProgress, Module
@@ -117,6 +118,7 @@ class Command(BaseCommand):
             student.save()
             StudentProfile.objects.create(user=student)
         self.seed_videos()
+        self.seed_tools()
         self.seed_learners()
         self.seed_assessments()
         self.seed_student_progress(student)
@@ -131,6 +133,13 @@ class Command(BaseCommand):
             if vid:
                 lesson.video_url = watch_url(vid)
                 lesson.save(update_fields=["video_url"])
+
+    def seed_tools(self):
+        """The software and resources for each demo topic. Topics that already list tools keep them."""
+        for module in Module.objects.filter(course__title__in=TOOLS, tools=[]).select_related("course"):
+            if tools := TOOLS[module.course.title].get(module.title):
+                module.tools = tools
+                module.save(update_fields=["tools"])
 
     def seed_learners(self):
         """Fictional learners enrolled across the catalog so course and tutor student counts aren't all zero."""

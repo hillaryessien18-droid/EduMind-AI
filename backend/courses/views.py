@@ -7,7 +7,7 @@ import re
 
 from django.db import IntegrityError, transaction
 from django.db.models import Count, F, Q, Sum
-from django.http import FileResponse, Http404
+from django.http import FileResponse, Http404, HttpResponse
 from django.urls import reverse
 from django.utils import timezone
 from drf_spectacular.types import OpenApiTypes
@@ -25,6 +25,7 @@ from accounts.permissions import IsOwnerTutorOrAdminOrReadOnly, IsTutorOrAdmin
 from edumind.storage import CloudinaryPrivateStorage, storage_for_name
 from payments.services import has_paid, send_enrollment_email
 
+from . import notes_pdf
 from .models import Category, Certificate, Course, Enrollment, Lesson, LessonProgress, LessonResource, Module
 from .uploads import LessonFileSizeLimitHandler
 from .serializers import (
@@ -38,6 +39,15 @@ from .serializers import (
     ModuleSerializer,
     PublicCourseSerializer,
 )
+
+
+def notes_response(request, course, build, title):
+    """A PDF download, only for users the course's lessons are unlocked for."""
+    if not course.is_unlocked_for(request.user):
+        return Response({"detail": "Enroll in this course to download its notes."}, status=status.HTTP_403_FORBIDDEN)
+    response = HttpResponse(build(), content_type="application/pdf")
+    response["Content-Disposition"] = f'attachment; filename="{notes_pdf.filename(title)}"'
+    return response
 
 
 def visible_courses(user):
@@ -145,6 +155,12 @@ class CourseViewSet(viewsets.ModelViewSet):
             send_enrollment_email(user, course)
         return Response({"enrolled": True}, status=status.HTTP_201_CREATED)
 
+    @action(detail=True, methods=["get"])
+    def notes(self, request, pk=None):
+        """The whole course's notes as a PDF, for students who've unlocked it."""
+        course = self.get_object()
+        return notes_response(request, course, lambda: notes_pdf.course_pdf(course), course.title)
+
     @action(detail=False, methods=["get"])
     def authors(self, request):
         ids = visible_courses(request.user).values_list("instructor_id", flat=True).distinct()
@@ -206,13 +222,19 @@ class LessonViewSet(viewsets.ModelViewSet):
     pagination_class = None
 
     def get_permissions(self):
-        if self.action in ("list", "retrieve", "complete"):
+        if self.action in ("list", "retrieve", "complete", "notes"):
             return super().get_permissions()
         return [IsTutorOrAdmin(), IsOwnerTutorOrAdminOrReadOnly()]
 
     def get_queryset(self):
         courses = visible_courses(self.request.user)
         return Lesson.objects.filter(module__course__in=courses).select_related("module__course").prefetch_related("resources")
+
+    @action(detail=True, methods=["get"])
+    def notes(self, request, pk=None):
+        """This lesson's notes, video link and topic tools as a PDF."""
+        lesson = self.get_object()
+        return notes_response(request, lesson.course, lambda: notes_pdf.lesson_pdf(lesson), lesson.title)
 
     def perform_create(self, serializer):
         course = serializer.validated_data["module"].course

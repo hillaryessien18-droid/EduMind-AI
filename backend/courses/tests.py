@@ -192,6 +192,70 @@ class LessonAccessTests(APITestCase):
         self.assertEqual(res.status_code, 400)
 
 
+class StudyToolsTests(APITestCase):
+    def setUp(self):
+        self.tutor = User.objects.create_user(email="t@example.com", password="x", role="tutor")
+        self.student = User.objects.create_user(email="s@example.com", password="x", email_verified=True)
+        self.course = Course.objects.create(title="Paid Python", instructor=self.tutor, status="published", price=80)
+        self.module = Module.objects.create(
+            course=self.course, title="Basics",
+            tools=[{"name": "Python", "url": "https://www.python.org/downloads/", "description": "Interpreter"}],
+        )
+        self.lesson = Lesson.objects.create(
+            module=self.module, title="Hello, Ọlá", content="Intro:\n- one\n- two\n\n```\n- not a list\n```",
+            video_url="https://www.youtube.com/watch?v=kPPFNrlN3zo",
+        )
+
+    def download(self, user, name, pk):
+        self.client.force_authenticate(user)
+        return self.client.get(reverse(name, args=[pk]))
+
+    def test_enrolled_student_downloads_lesson_and_course_pdfs(self):
+        Enrollment.objects.create(student=self.student, course=self.course)
+        for name, pk, filename in (("lesson-notes", self.lesson.id, "hello-ola-notes.pdf"),
+                                   ("course-notes", self.course.id, "paid-python-notes.pdf")):
+            res = self.download(self.student, name, pk)
+            self.assertEqual(res.status_code, 200, name)
+            self.assertEqual(res["Content-Type"], "application/pdf")
+            self.assertIn(f'filename="{filename}"', res["Content-Disposition"])
+            self.assertTrue(res.content.startswith(b"%PDF"))
+
+    def test_notes_are_locked_until_enrolled(self):
+        self.assertEqual(self.download(self.student, "lesson-notes", self.lesson.id).status_code, 403)
+        self.assertEqual(self.download(self.student, "course-notes", self.course.id).status_code, 403)
+        self.assertEqual(self.download(self.tutor, "course-notes", self.course.id).status_code, 200)
+
+    def test_tools_are_listed_with_the_outline(self):
+        self.client.force_authenticate(self.student)
+        module = self.client.get(reverse("course-detail", args=[self.course.id])).data["modules"][0]
+        self.assertEqual(module["tools"][0]["name"], "Python")
+
+    def test_tutor_tools_must_be_secure_links(self):
+        self.client.force_authenticate(self.tutor)
+        url = reverse("module-detail", args=[self.module.id])
+        bad = self.client.patch(url, {"tools": [{"name": "X", "url": "http://example.com"}]}, format="json")
+        self.assertEqual(bad.status_code, 400)
+        ok = self.client.patch(url, {"tools": [{"name": "Git", "url": "https://git-scm.com/downloads"}]}, format="json")
+        self.assertEqual((ok.status_code, ok.data["tools"][0]["description"]), (200, ""))
+
+    def test_markdown_lists_and_unsafe_html(self):
+        from .notes_pdf import to_html
+
+        html = to_html("Intro:\n- one\n\n```\nx\n- not a list\n```\n<img src='http://internal/'>")
+        self.assertIn("<ul>", html)
+        self.assertIn("- not a list", html)  # Code blocks are left alone.
+        self.assertNotIn("<img", html)
+
+    def test_every_demo_topic_has_tools(self):
+        from courses.demo_content import COURSES
+        from courses.demo_content.tools import TOOLS
+
+        for spec in COURSES:
+            for module_title, _ in spec["modules"]:
+                tools = TOOLS[spec["title"]][module_title]
+                self.assertTrue(tools and all(t["url"].startswith("https://") for t in tools), module_title)
+
+
 class YouTubeLinkTests(SimpleTestCase):
     def test_parses_common_link_shapes(self):
         for url in (

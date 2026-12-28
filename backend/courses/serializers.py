@@ -107,12 +107,34 @@ class LessonSerializer(serializers.ModelSerializer):
         return LessonProgress.objects.filter(student=user, lesson=obj, completed=True).exists()
 
 
+class ToolSerializer(serializers.Serializer):
+    name = serializers.CharField(max_length=80)
+    url = serializers.URLField(max_length=300)
+    description = serializers.CharField(max_length=200, required=False, allow_blank=True, default="")
+
+    def validate_url(self, value):
+        if not value.startswith("https://"):
+            raise serializers.ValidationError("Use a secure https:// link.")
+        return value
+
+    def validate(self, attrs):
+        # A PATCH skips field defaults, so fill description in here too.
+        attrs.setdefault("description", "")
+        return attrs
+
+
 class ModuleSerializer(serializers.ModelSerializer):
     lessons = LessonSerializer(many=True, read_only=True)
+    tools = ToolSerializer(many=True, required=False)
 
     class Meta:
         model = Module
-        fields = ["id", "course", "title", "order", "lessons"]
+        fields = ["id", "course", "title", "order", "tools", "lessons"]
+
+    def validate_tools(self, value):
+        if len(value) > 12:
+            raise serializers.ValidationError("List at most 12 tools per topic.")
+        return value
 
 
 class CourseListSerializer(serializers.ModelSerializer):
