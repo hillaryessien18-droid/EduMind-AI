@@ -32,7 +32,7 @@ export default function CertificatePage() {
   const issued = cert && new Date(cert.issued_at).toLocaleDateString(undefined, { day: "numeric", month: "long", year: "numeric" });
 
   return (
-    <div className="min-h-screen bg-slate-100 px-4 py-8 dark:bg-navy-900 print:bg-white print:p-0">
+    <div className="min-h-screen bg-canvas px-4 py-8 dark:bg-navy-900 print:bg-white print:p-0">
       <style>{"@page { size: A4 landscape; margin: 0; }"}</style>
       <div className="mx-auto max-w-4xl">
         <div className="mb-6 flex flex-wrap items-center justify-between gap-3 print:hidden">

@@ -9,7 +9,7 @@ const REPO_URL = "https://github.com/hillaryessien18-droid/EduMind-AI";
 export default function PublicShell({ children }: { children: ReactNode }) {
   const { user } = useAuth();
   return (
-    <div className="flex min-h-screen flex-col bg-white dark:bg-navy-900">
+    <div className="flex min-h-screen flex-col bg-canvas dark:bg-navy-900">
       <header className="mx-auto flex w-full max-w-6xl items-center justify-between gap-3 px-6 py-5">
         <Link to="/" className="flex items-center gap-2 text-lg font-semibold"><Logo className="h-8 w-8" /> EduMind AI</Link>
         <nav className="flex items-center gap-1 sm:gap-2">
@@ -26,7 +26,7 @@ export default function PublicShell({ children }: { children: ReactNode }) {
         </nav>
       </header>
       <main className="flex-1">{children}</main>
-      <footer className="border-t border-slate-200 dark:border-white/10">
+      <footer className="border-t border-slate-200 bg-white dark:border-white/10 dark:bg-navy-800">
         <div className="mx-auto grid max-w-6xl gap-8 px-6 py-10 text-sm sm:grid-cols-2 lg:grid-cols-4">
           <div>
             <p className="flex items-center gap-2 font-semibold"><Logo className="h-6 w-6" /> EduMind AI</p>

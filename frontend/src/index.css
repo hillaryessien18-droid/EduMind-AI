@@ -5,9 +5,10 @@
 @theme {
   --font-sans: Inter, ui-sans-serif, system-ui, sans-serif;
 
-  --color-navy-700: #2f3237;
-  --color-navy-800: #25272b;
-  --color-navy-900: #1c1d1f;
+  /* Deep navy for dark mode: calm and easy on the eyes for long study sessions. */
+  --color-navy-700: #1f2b45;
+  --color-navy-800: #151e33;
+  --color-navy-900: #0c1424;
 
   --color-brand-50: #eef0ff;
   --color-brand-100: #e0e4ff;
@@ -21,7 +22,8 @@
   --color-accent-500: #8b5cf6;
   --color-accent-600: #7c3aed;
 
-  --color-canvas: #f7f9fa;
+  /* Cool blue-grey page background behind white cards; pairs with the indigo brand. */
+  --color-canvas: #f3f6fb;
 
   --shadow-card:
     0 1px 2px rgba(16, 24, 40, 0.04), 0 1px 3px rgba(16, 24, 40, 0.06);
