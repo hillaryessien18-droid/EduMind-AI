@@ -86,14 +86,29 @@ TEMPLATES = [
 
 WSGI_APPLICATION = "edumind.wsgi.application"
 
-DATABASES = {
-    # An empty DATABASE_URL (as in .env.example) means local SQLite; dj_database_url.config()
-    # would treat "" as set and return an empty config.
-    "default": dj_database_url.parse(
-        os.getenv("DATABASE_URL") or f"sqlite:///{BASE_DIR / 'db.sqlite3'}",
-        conn_max_age=600,
-    )
-}
+# PostgreSQL from its separate POSTGRES_* settings; otherwise DATABASE_URL (how Render and CI
+# hand over a database); with neither, local SQLite. dj_database_url.config() would treat an
+# empty DATABASE_URL as set and return an empty config, so it is parsed by hand.
+if os.getenv("POSTGRES_DB"):
+    DATABASES = {
+        "default": {
+            "ENGINE": "django.db.backends.postgresql",
+            "NAME": os.getenv("POSTGRES_DB"),
+            "USER": os.getenv("POSTGRES_USER", ""),
+            "PASSWORD": os.getenv("POSTGRES_PASSWORD", ""),
+            "HOST": os.getenv("POSTGRES_HOST", "localhost"),
+            "PORT": os.getenv("POSTGRES_PORT", "5432"),
+            "CONN_MAX_AGE": 600,
+            "OPTIONS": {"sslmode": os.getenv("POSTGRES_SSLMODE")} if os.getenv("POSTGRES_SSLMODE") else {},
+        }
+    }
+else:
+    DATABASES = {
+        "default": dj_database_url.parse(
+            os.getenv("DATABASE_URL") or f"sqlite:///{BASE_DIR / 'db.sqlite3'}",
+            conn_max_age=600,
+        )
+    }
 
 AUTH_USER_MODEL = "accounts.User"
 

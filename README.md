@@ -71,7 +71,7 @@ React (Vite)  ──HTTPS/JSON + JWT──▶  Django REST API  ──▶  Postg
 ### Prerequisites
 - Python 3.11+
 - Node.js 20.19+ or 22.12+ (required by Vite 8)
-- PostgreSQL (optional for local development; SQLite is used if `DATABASE_URL` is empty)
+- PostgreSQL (optional for local development; set the `POSTGRES_*` values in `backend/.env`; SQLite is used if `POSTGRES_DB` and `DATABASE_URL` are empty)
 
 ### Backend Setup
 Windows PowerShell commands:
