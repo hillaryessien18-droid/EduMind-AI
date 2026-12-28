@@ -1,6 +1,7 @@
 import { BarChart3, Bot, BookOpen, CheckCircle2 } from "lucide-react";
 import { Link } from "react-router-dom";
 import CatalogTeaser from "../components/courses/CatalogTeaser";
+import LessonVideo from "../components/courses/LessonVideo";
 import PublicShell from "../components/layout/PublicShell";
 
 const features = [
@@ -10,13 +11,37 @@ const features = [
   { icon: BarChart3, title: "Real progress", text: "Streaks, lessons and quiz scores from your actual activity." },
 ];
 
+// Screenshots of the real app, taken with demo data, each paired with what that screen does.
+const tour = [
+  {
+    image: "/home/dashboard.png",
+    title: "Your learning at a glance",
+    text: "The dashboard shows your enrolled courses, lessons completed, study streak and quiz average, with a chart of this week's study time and your latest AI conversations.",
+  },
+  {
+    image: "/home/course.png",
+    title: "Courses with video lessons",
+    text: "Every course has a clear outline of modules and lessons. Watch each lesson's video right on the page, tick lessons off as you go and earn a certificate at the end.",
+  },
+  {
+    image: "/home/tutor.png",
+    title: "An AI tutor that explains",
+    text: "Ask anything and get step-by-step answers with code examples and maths. Turn on Socratic mode and the tutor guides you to the answer instead of giving it away.",
+  },
+  {
+    image: "/home/gradebook.png",
+    title: "Quizzes and a gradebook",
+    text: "Take quick checks and final tests for each course. Objective questions are graded automatically, and every attempt is kept in your gradebook.",
+  },
+];
+
 export default function Landing() {
   return (
     <PublicShell>
       <section className="mx-auto max-w-6xl px-6 pb-20 pt-16 text-center">
         <span className="rounded-full bg-brand-50 px-3 py-1 text-xs font-medium text-brand-700 dark:bg-brand-500/10 dark:text-brand-200">AI-powered learning platform</span>
         <h1 className="mx-auto mt-6 max-w-3xl text-4xl font-semibold leading-tight text-navy-900 dark:text-white sm:text-6xl">
-          Learn Smarter. <span className="bg-gradient-to-r from-brand-600 to-accent-500 bg-clip-text text-transparent">Grow Faster.</span> Achieve More.
+          Learn Smarter. <span className="bg-linear-to-r from-brand-600 to-accent-500 bg-clip-text text-transparent">Grow Faster.</span> Achieve More.
         </h1>
         <p className="mx-auto mt-5 max-w-xl text-lg text-slate-500">Personal AI tutoring, interactive courses and progress tracking for students, professionals and self-learners.</p>
         <div className="mt-8 flex justify-center gap-3">
@@ -24,7 +49,54 @@ export default function Landing() {
           <Link to="/login" className="btn-soft h-12 px-6 text-base">I have an account</Link>
         </div>
       </section>
+
+      <section className="mx-auto max-w-6xl px-6 pb-20">
+        <h2 className="text-center text-2xl font-semibold text-navy-900 dark:text-white sm:text-3xl">See EduMind in action</h2>
+        <p className="mx-auto mt-2 max-w-xl text-center text-slate-500">A quick tour of the app, and a sample lesson exactly as students see it.</p>
+        <div className="mt-8 grid gap-6 lg:grid-cols-2">
+          <figure>
+            <video
+              className="aspect-video w-full rounded-xl bg-slate-900 shadow-card"
+              // #t skips the recording's first frames, where the app is still loading.
+              src="/home/tour.webm#t=4"
+              poster="/home/dashboard.png"
+              controls
+              muted
+              playsInline
+              preload="metadata"
+              aria-label="Tour of the EduMind dashboard, courses, AI tutor and gradebook"
+            />
+            <figcaption className="mt-2 text-sm text-slate-500">App tour: dashboard, courses, AI tutor and gradebook.</figcaption>
+          </figure>
+          <figure>
+            <LessonVideo videoId="Sg4GMVMdOPo" title="Setting up Python and your first program" />
+            <figcaption className="-mt-3 text-sm text-slate-500">Sample lesson from “Python Programming from Scratch”.</figcaption>
+          </figure>
+        </div>
+      </section>
+
       <CatalogTeaser />
+
+      <section className="mx-auto max-w-6xl space-y-16 px-6 pb-24">
+        <h2 className="text-center text-2xl font-semibold text-navy-900 dark:text-white sm:text-3xl">How EduMind works</h2>
+        {tour.map(({ image, title, text }, i) => (
+          <div key={title} className="grid items-center gap-8 lg:grid-cols-5">
+            <img
+              src={image}
+              alt={`EduMind screen: ${title}`}
+              loading="lazy"
+              width={1440}
+              height={900}
+              className={`h-auto w-full rounded-xl border border-slate-200 shadow-card dark:border-white/10 lg:col-span-3 ${i % 2 ? "lg:order-2" : ""}`}
+            />
+            <div className="lg:col-span-2">
+              <h3 className="text-xl font-semibold text-navy-900 dark:text-white">{title}</h3>
+              <p className="mt-2 text-slate-500">{text}</p>
+            </div>
+          </div>
+        ))}
+      </section>
+
       <section className="mx-auto grid max-w-6xl gap-4 px-6 pb-24 sm:grid-cols-2 lg:grid-cols-4">
         {features.map(({ icon: Icon, title, text }) => (
           <div key={title} className="card p-6">
