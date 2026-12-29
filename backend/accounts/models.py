@@ -37,6 +37,8 @@ class User(AbstractUser):
     role = models.CharField(max_length=10, choices=Role.choices, default=Role.STUDENT, db_index=True)
     avatar = models.ImageField(upload_to="avatars/", blank=True, null=True)
     email_verified = models.BooleanField(default=False)
+    # When the last confirmation link went out: sign-ins resend it, but not more often than this allows.
+    verification_sent_at = models.DateTimeField(null=True, blank=True, editable=False)
 
     USERNAME_FIELD = "email"
     REQUIRED_FIELDS = []

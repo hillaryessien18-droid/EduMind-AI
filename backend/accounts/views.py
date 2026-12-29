@@ -4,10 +4,11 @@ from rest_framework import generics, permissions, status
 from rest_framework.response import Response
 from rest_framework.throttling import ScopedRateThrottle
 from rest_framework.views import APIView
-from rest_framework_simplejwt.exceptions import TokenError
+from rest_framework_simplejwt.exceptions import InvalidToken, TokenError
 from rest_framework_simplejwt.tokens import RefreshToken
+from rest_framework_simplejwt.views import TokenObtainPairView
 
-from .emails import email_verification_token, send_verification_email, send_welcome_email
+from .emails import email_verification_token, resend_verification_if_due, send_verification_email, send_welcome_email
 from .models import StudentProfile, User
 from .serializers import RegisterSerializer, StudentProfileSerializer, UserSerializer
 
@@ -30,6 +31,20 @@ class RegisterView(generics.CreateAPIView):
             {"user": UserSerializer(user).data, "tokens": tokens_for(user)},
             status=status.HTTP_201_CREATED,
         )
+
+
+class LoginView(TokenObtainPairView):
+    """Signs in. Until the address is confirmed, each sign-in also sends a fresh confirmation
+    link (at most every 30 minutes), so the user always has a working one in their inbox."""
+
+    def post(self, request, *args, **kwargs):
+        serializer = self.get_serializer(data=request.data)
+        try:
+            serializer.is_valid(raise_exception=True)
+        except TokenError as e:
+            raise InvalidToken(e.args[0])
+        resend_verification_if_due(serializer.user)
+        return Response(serializer.validated_data, status=status.HTTP_200_OK)
 
 
 class VerifyEmailView(APIView):

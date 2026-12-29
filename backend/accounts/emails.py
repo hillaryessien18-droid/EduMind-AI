@@ -5,6 +5,9 @@ from django.conf import settings
 from django.contrib.auth.tokens import PasswordResetTokenGenerator
 from django.core.mail import EmailMultiAlternatives
 from django.template.loader import render_to_string
+from datetime import timedelta
+
+from django.utils import timezone
 from django.utils.encoding import force_bytes
 from django.utils.http import urlsafe_base64_encode
 
@@ -52,8 +55,12 @@ def verification_link(user) -> str:
     return f"{settings.FRONTEND_URL}/verify-email?uid={uid}&token={email_verification_token.make_token(user)}"
 
 
+# An unverified user who signs in gets a fresh link, at most this often.
+VERIFICATION_RESEND_AFTER = timedelta(minutes=30)
+
+
 def send_verification_email(user) -> bool:
-    return send_email(
+    sent = send_email(
         user, "Confirm your email address",
         [
             "Thanks for signing up. Please confirm this is your email address so we can send you "
@@ -62,6 +69,20 @@ def send_verification_email(user) -> bool:
         ],
         ("Confirm my email", verification_link(user)),
     )
+    if sent:
+        user.verification_sent_at = timezone.now()
+        type(user).objects.filter(pk=user.pk).update(verification_sent_at=user.verification_sent_at)
+    return sent
+
+
+def resend_verification_if_due(user) -> bool:
+    """Send an unverified user a new confirmation link unless one went out recently."""
+    if user.email_verified:
+        return False
+    last = user.verification_sent_at
+    if last and timezone.now() - last < VERIFICATION_RESEND_AFTER:
+        return False
+    return send_verification_email(user)
 
 
 def send_welcome_email(user) -> bool:

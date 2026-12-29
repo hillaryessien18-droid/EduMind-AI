@@ -81,3 +81,26 @@ class EmailVerificationTests(APITestCase):
         user.email_verified = True
         user.save()
         self.assertEqual(self.client.post(reverse("resend-verification")).status_code, 400)
+
+    def test_signing_in_unverified_resends_the_link_at_most_every_30_minutes(self):
+        from datetime import timedelta
+
+        from django.utils import timezone
+
+        self.register()
+        login = {"email": "ada@example.com", "password": "Str0ng-pass!"}
+        self.assertEqual(self.client.post(reverse("login"), login).status_code, 200)
+        self.assertEqual(len(mail.outbox), 1)  # the registration email is still fresh
+        User.objects.update(verification_sent_at=timezone.now() - timedelta(minutes=31))
+        self.assertEqual(self.client.post(reverse("login"), login).status_code, 200)
+        self.assertEqual(len(mail.outbox), 2)
+        self.assertIn("Confirm your email", mail.outbox[1].subject)
+        User.objects.update(email_verified=True, verification_sent_at=None)
+        self.client.post(reverse("login"), login)
+        self.assertEqual(len(mail.outbox), 2)  # verified users get no more links
+
+    def test_wrong_password_sends_nothing(self):
+        self.register()
+        res = self.client.post(reverse("login"), {"email": "ada@example.com", "password": "wrong"})
+        self.assertEqual(res.status_code, 401)
+        self.assertEqual(len(mail.outbox), 1)
