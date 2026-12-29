@@ -27,6 +27,12 @@ services:
         value: gemini
       - key: GEMINI_API_KEY
         sync: false
+      # Fill the site with the demo catalog on each deploy (only missing pieces are added).
+      - key: SEED_DEMO
+        value: "true"
+      # Optional: lets the demo accounts sign in with this password; without it they can't.
+      - key: DEMO_PASSWORD
+        sync: false
       - key: CLOUDINARY_CLOUD_NAME
         sync: false
       - key: CLOUDINARY_API_KEY

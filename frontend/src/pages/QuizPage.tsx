@@ -1,9 +1,12 @@
-import { CheckCircle2, Clock, Lock, XCircle } from "lucide-react";
+import { Award, CheckCircle2, Clock, Lock, XCircle } from "lucide-react";
 import { useCallback, useEffect, useRef, useState } from "react";
 import { Link, useParams } from "react-router-dom";
 import { ErrorState, Spinner } from "../components/ui/States";
 import { api, errorMessage } from "../lib/api";
 import type { Quiz, QuizAttempt } from "../lib/types";
+
+/** Matches the backend's PASS_PERCENT (courses/models.py). */
+const PASS_PERCENT = 60;
 
 /** Take a quiz or test. Grading happens on the server; correct answers are revealed only in the result. */
 export default function QuizPage() {
@@ -85,9 +88,17 @@ export default function QuizPage() {
       </div>
 
       {attempt && (
-        <div className={`card p-5 ${attempt.percent >= 50 ? "border-emerald-200" : "border-red-200"}`}>
+        <div className={`card p-5 ${attempt.percent >= PASS_PERCENT ? "border-emerald-200" : "border-red-200"}`}>
           <p className="text-sm text-slate-500">Your score</p>
           <p className="text-3xl font-semibold text-slate-900 dark:text-white">{attempt.percent}% <span className="text-base font-normal text-slate-500">({attempt.score}/{attempt.max_score} points)</span></p>
+          <p className={`mt-1 text-sm font-medium ${attempt.percent >= PASS_PERCENT ? "text-emerald-600" : "text-red-600"}`}>
+            {attempt.percent >= PASS_PERCENT ? "Passed" : `Not passed yet: you need ${PASS_PERCENT}% or more. Review the explanations and try again.`}
+          </p>
+          {attempt.certificate && (
+            <Link to={`/certificates/${attempt.certificate}`} className="mt-3 flex items-center gap-2 rounded-xl bg-amber-50 p-3 text-sm font-medium text-amber-800 dark:bg-amber-500/10 dark:text-amber-200">
+              <Award className="h-5 w-5" aria-hidden /> Course complete! Your certificate is ready. View it now
+            </Link>
+          )}
           <div className="mt-4 flex gap-2">
             <button className="btn-soft" onClick={retake}>Try again</button>
             <Link to={`/courses/${quiz.course}`} className="btn-ghost">Back to the course</Link>

@@ -11,7 +11,7 @@ vi.mock("../../lib/api", () => ({
 }));
 
 const lesson = (over: Partial<Lesson> = {}): Lesson => ({
-  id: 7, module: 1, title: "Linear equations", content: "", video_url: "", video_id: "abcdefghijk",
+  id: 7, module: 1, title: "Linear equations", content: "", video_url: "", video_id: "abcdefghijk", more_videos: [],
   estimated_minutes: 20, order: 0, completed: false, locked: false,
   resources: [
     { id: 11, title: "Week 1 slides", file_name: "week1.pdf", file_size: 2_516_582, extension: "pdf", order: 0 },

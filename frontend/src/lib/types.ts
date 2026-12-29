@@ -63,6 +63,8 @@ export interface Lesson {
   video_url: string;
   /** The YouTube video id to embed, or null. */
   video_id: string | null;
+  /** Further YouTube videos on the same subject; empty when the lesson is locked. */
+  more_videos: { id: string; title: string; channel: string }[];
   estimated_minutes: number;
   order: number;
   completed: boolean;
@@ -78,6 +80,18 @@ export interface Module {
   title: string;
   order: number;
   lessons: Lesson[];
+}
+
+/** Complete = every lesson done and every test passed; topic quizzes are practice. */
+export interface CourseProgress {
+  lessons_done: number;
+  lessons_total: number;
+  quizzes_passed: number;
+  quizzes_total: number;
+  tests_passed: number;
+  tests_total: number;
+  pass_percent: number;
+  complete: boolean;
 }
 
 export interface Course {
@@ -102,8 +116,10 @@ export interface Course {
   is_enrolled: boolean;
   created_at: string;
   modules?: Module[];
-  /** The current user's certificate code, once they've completed every lesson (course details only). */
+  /** The current user's certificate code, once they've completed the course (course details only). */
   certificate?: string | null;
+  /** The current user's way through the course, once enrolled (course details only). */
+  progress?: CourseProgress | null;
   /** The current user's latest pending or successful payment for this course (course details only). */
   payment?: Payment | null;
 }
@@ -177,6 +193,8 @@ export interface QuizAttempt {
   max_score: number;
   percent: number;
   results: Record<string, { given: unknown; correct: boolean; correct_answers: (number | string)[]; explanation: string }>;
+  /** Set on submit when this attempt completed the course and earned its certificate. */
+  certificate?: string | null;
 }
 
 /** A quiz or test on the dashboard, with the student's record on it. */

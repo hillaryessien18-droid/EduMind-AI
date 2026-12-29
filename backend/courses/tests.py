@@ -327,7 +327,8 @@ class SeedAssessmentsTests(APITestCase):
         self.assertEqual(quiz.title, "Quick check: Python Basics")
         self.assertEqual(quiz.lesson.title, "L1")
         self.assertEqual(test.time_limit_minutes, 15)
-        self.assertEqual(test.questions.count(), len(ASSESSMENTS[course.title]["test"]))
+        from courses.demo_content.topic_quizzes import FINAL_TEST_EXTRA
+        self.assertEqual(test.questions.count(), len(ASSESSMENTS[course.title]["test"]) + len(FINAL_TEST_EXTRA[course.title]))
 
         # Answering every question with its correct answer scores 100%.
         for q in (quiz, test):
@@ -337,3 +338,109 @@ class SeedAssessmentsTests(APITestCase):
                 responses[str(question.id)] = right.text if question.type == "short" else right.id
             score, max_score, _ = grade_attempt(q, responses)
             self.assertEqual(score, max_score)
+
+
+class TopicQuizDataTests(SimpleTestCase):
+    def test_every_topic_quiz_matches_a_demo_topic_and_has_a_valid_answer(self):
+        from courses.demo_content import COURSES
+        from courses.demo_content.assessments import ASSESSMENTS
+        from courses.demo_content.topic_quizzes import FINAL_TEST_EXTRA, TOPIC_QUIZZES
+
+        topics = {c["title"]: {m[0] for m in c["modules"]} for c in COURSES}
+        for course, quizzes in TOPIC_QUIZZES.items():
+            self.assertTrue(set(quizzes) <= topics[course], course)
+            existing = {q[1] for q in ASSESSMENTS[course]["quiz"] + ASSESSMENTS[course]["test"]}
+            new = [q for qs in quizzes.values() for q in qs] + FINAL_TEST_EXTRA[course]
+            prompts = [q[1] for q in new]
+            self.assertEqual(len(prompts), len(set(prompts)), course)
+            self.assertFalse(existing & set(prompts), course)  # no question asked twice
+            for q in new:
+                if q[0] == "mcq":
+                    self.assertLess(q[3], len(q[2]), q[1])
+                elif q[0] == "short":
+                    self.assertTrue(q[2], q[1])
+
+
+class CourseCompletionTests(APITestCase):
+    def setUp(self):
+        from quizzes.models import Answer, Question, Quiz
+
+        self.tutor = User.objects.create_user(email="t@example.com", password="x", role="tutor")
+        self.student = User.objects.create_user(email="s@example.com", password="x")
+        self.course = Course.objects.create(title="Pub", instructor=self.tutor, status="published")
+        module = Module.objects.create(course=self.course, title="M1")
+        self.lesson = Lesson.objects.create(module=module, title="L1")
+        Enrollment.objects.create(student=self.student, course=self.course)
+        self.test = Quiz.objects.create(course=self.course, title="Final test", kind="test", created_by=self.tutor)
+        question = Question.objects.create(quiz=self.test, type="mcq", prompt="2 + 2?", order=1)
+        self.right = Answer.objects.create(question=question, text="4", is_correct=True)
+        self.wrong = Answer.objects.create(question=question, text="5", is_correct=False)
+        self.question = question
+        self.client.force_authenticate(self.student)
+
+    def submit(self, answer):
+        url = reverse("quiz-submit", args=[self.test.id])
+        return self.client.post(url, {"responses": {str(self.question.id): answer.id}}, format="json").data
+
+    def progress(self):
+        return self.client.get(reverse("course-detail", args=[self.course.id])).data["progress"]
+
+    def test_certificate_needs_every_lesson_and_a_pass_on_the_final_test(self):
+        done = self.client.post(reverse("lesson-complete", args=[self.lesson.id])).data
+        self.assertIsNone(done["certificate"])  # lessons alone aren't enough while a test is pending
+        self.assertEqual(self.progress()["lessons_done"], 1)
+        self.assertFalse(self.progress()["complete"])
+
+        self.assertIsNone(self.submit(self.wrong)["certificate"])  # 0% is below the pass mark
+        self.assertEqual(self.progress()["tests_passed"], 0)
+
+        code = self.submit(self.right)["certificate"]
+        self.assertTrue(code.startswith("EDM-"))
+        self.assertEqual(self.progress(), {
+            "lessons_done": 1, "lessons_total": 1, "quizzes_passed": 0, "quizzes_total": 0,
+            "tests_passed": 1, "tests_total": 1, "pass_percent": 60, "complete": True,
+        })
+
+    def test_progress_is_only_shown_to_enrolled_students(self):
+        self.client.force_authenticate(self.tutor)
+        self.assertIsNone(self.progress())
+
+
+class MoreVideosTests(APITestCase):
+    def setUp(self):
+        self.tutor = User.objects.create_user(email="t@example.com", password="x", role="tutor")
+        self.course = Course.objects.create(title="Pub", instructor=self.tutor, status="published", price=50)
+        self.lesson = Lesson.objects.create(
+            module=Module.objects.create(course=self.course, title="M1"), title="L1",
+            more_videos=[{"id": "kPPFNrlN3zo", "title": "CIA triad", "channel": "Edu"}],
+        )
+
+    def test_tutor_adds_videos_by_id_and_locked_lessons_hide_them(self):
+        self.client.force_authenticate(self.tutor)
+        url = reverse("lesson-detail", args=[self.lesson.id])
+        bad = self.client.patch(url, {"more_videos": [{"id": "not-an-id", "title": "x"}]}, format="json")
+        self.assertEqual(bad.status_code, 400)
+        ok = self.client.patch(url, {"more_videos": [{"id": "dQw4w9WgXcQ", "title": "Extra"}]}, format="json")
+        self.assertEqual(ok.data["more_videos"], [{"id": "dQw4w9WgXcQ", "title": "Extra", "channel": ""}])
+
+        visitor = User.objects.create_user(email="v@example.com", password="x")
+        self.client.force_authenticate(visitor)
+        self.assertEqual(self.client.get(url).data["more_videos"], [])
+
+
+class SessionFileTests(APITestCase):
+    def test_handout_and_worksheet_pass_the_upload_checks(self):
+        from django.core.files.uploadedfile import SimpleUploadedFile
+
+        from .session_files import SESSION_FILES, key_ideas
+        from .validators import validate_resource_upload
+
+        tutor = User.objects.create_user(email="t@example.com", password="x", role="tutor")
+        course = Course.objects.create(title="Pub", instructor=tutor)
+        lesson = Lesson.objects.create(
+            module=Module.objects.create(course=course, title="M1"), title="Lists, Ọlá",
+            content="Intro\n\n### Key ideas\n- **Lists** keep order.\n- Sets drop `duplicates`.\n\n### Try it\nCount words.",
+        )
+        self.assertEqual(key_ideas(lesson.content), ["Lists keep order.", "Sets drop duplicates."])
+        for _, suffix, build in SESSION_FILES:
+            validate_resource_upload(SimpleUploadedFile(f"x-{suffix}", build(lesson)))  # raises if invalid

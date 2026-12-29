@@ -5,7 +5,7 @@ from rest_framework.exceptions import PermissionDenied
 from rest_framework.response import Response
 
 from accounts.permissions import IsTutorOrAdmin
-from courses.models import Enrollment
+from courses.models import Certificate, Enrollment
 from courses.views import visible_courses
 
 from .grading import grade_attempt
@@ -59,7 +59,12 @@ class QuizViewSet(viewsets.ModelViewSet):
             student=user, quiz=quiz, score=score, max_score=max_score,
             results=results, submitted_at=timezone.now(),
         )
-        return Response(QuizAttemptSerializer(attempt).data, status=status.HTTP_201_CREATED)
+        data = QuizAttemptSerializer(attempt).data
+        # The final test is often a course's last step, so passing it can earn the certificate.
+        enrolled = quiz.course.enrollments.filter(student=user).exists()
+        certificate = Certificate.issue_if_complete(user, quiz.course) if enrolled else None
+        data["certificate"] = certificate.code if certificate else None
+        return Response(data, status=status.HTTP_201_CREATED)
 
 
 class QuizAttemptViewSet(mixins.ListModelMixin, mixins.RetrieveModelMixin, viewsets.GenericViewSet):

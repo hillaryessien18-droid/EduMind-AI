@@ -5,6 +5,7 @@ from decimal import Decimal
 from django.conf import settings
 from django.core.validators import MaxValueValidator, MinValueValidator
 from django.db import models, transaction
+from django.db.models import F
 from django.db.models.signals import post_delete
 from django.dispatch import receiver
 from django.utils.text import slugify
@@ -32,6 +33,10 @@ class Category(models.Model):
 
     def __str__(self):
         return self.name
+
+
+# A quiz or test counts as passed at this score or above.
+PASS_PERCENT = 60
 
 
 class Course(models.Model):
@@ -87,6 +92,30 @@ class Course(models.Model):
             return True
         return self.enrollments.filter(student=user).exists()
 
+    def progress_for(self, student) -> dict:
+        """How far a student is through the course. It's complete once every lesson is done and
+        every test (e.g. the final test) has a submitted attempt scoring at least PASS_PERCENT.
+        Topic quizzes are practice: they're counted here but don't hold back the certificate."""
+        from quizzes.models import Quiz, QuizAttempt
+
+        lessons_total = Lesson.objects.filter(module__course=self).count()
+        lessons_done = LessonProgress.objects.filter(student=student, lesson__module__course=self, completed=True).count()
+        kinds = dict(Quiz.objects.filter(course=self).values_list("id", "kind"))
+        passed = set(
+            QuizAttempt.objects.filter(student=student, quiz__course=self, submitted_at__isnull=False, max_score__gt=0)
+            .alias(margin=F("score") * 100 - F("max_score") * PASS_PERCENT).filter(margin__gte=0)
+            .values_list("quiz_id", flat=True)
+        )
+        tests = {q for q, kind in kinds.items() if kind == Quiz.Kind.TEST}
+        quizzes = {q for q, kind in kinds.items() if kind == Quiz.Kind.QUIZ}
+        return {
+            "lessons_done": lessons_done, "lessons_total": lessons_total,
+            "quizzes_passed": len(passed & quizzes), "quizzes_total": len(quizzes),
+            "tests_passed": len(passed & tests), "tests_total": len(tests),
+            "pass_percent": PASS_PERCENT,
+            "complete": bool(lessons_total) and lessons_done >= lessons_total and tests <= passed,
+        }
+
     def save(self, *args, **kwargs):
         if not self.slug:
             base = slugify(self.title)[:160] or "course"
@@ -121,6 +150,8 @@ class Lesson(models.Model):
     video_url = models.URLField(
         blank=True, validators=[validate_youtube_url], help_text="Optional YouTube link played above the lesson",
     )
+    # Further YouTube videos on the same subject, listed under the main one: [{"id", "title", "channel"}].
+    more_videos = models.JSONField(default=list, blank=True)
     estimated_minutes = models.PositiveSmallIntegerField(default=10)
     order = models.PositiveIntegerField(default=0)
 
@@ -231,7 +262,7 @@ def certificate_code() -> str:
 
 
 class Certificate(models.Model):
-    """Issued once a student completes every lesson of a course. Names are copied in so the
+    """Issued once a student completes a course (every lesson, and a pass on its tests). Names are copied in so the
     certificate stays valid and readable even if the course or accounts change later."""
 
     student = models.ForeignKey(settings.AUTH_USER_MODEL, on_delete=models.CASCADE, related_name="certificates")
@@ -250,10 +281,8 @@ class Certificate(models.Model):
 
     @classmethod
     def issue_if_complete(cls, student, course):
-        """Return the student's certificate for the course, issuing it if every lesson is now complete."""
-        total = Lesson.objects.filter(module__course=course).count()
-        done = LessonProgress.objects.filter(student=student, lesson__module__course=course, completed=True).count()
-        if not total or done < total:
+        """Return the student's certificate for the course, issuing it if the course is now complete."""
+        if not course.progress_for(student)["complete"]:
             return cls.objects.filter(student=student, course=course).first()
         cert, _ = cls.objects.get_or_create(
             student=student, course=course,

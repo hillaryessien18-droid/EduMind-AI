@@ -70,8 +70,19 @@ class LessonResourceSummarySerializer(serializers.ModelSerializer):
         fields = ["id", "title", "file_name", "file_size", "extension", "order"]
 
 
+class MoreVideoSerializer(serializers.Serializer):
+    id = serializers.RegexField(youtube.VIDEO_ID, error_messages={"invalid": "Give the 11-character YouTube video id."})
+    title = serializers.CharField(max_length=200)
+    channel = serializers.CharField(max_length=100, required=False, allow_blank=True, default="")
+
+    def validate(self, attrs):
+        attrs.setdefault("channel", "")  # a PATCH skips field defaults
+        return attrs
+
+
 class LessonSerializer(serializers.ModelSerializer):
     completed = serializers.SerializerMethodField()
+    more_videos = MoreVideoSerializer(many=True, required=False)
     locked = serializers.SerializerMethodField()
     video_id = serializers.SerializerMethodField()
     resources = LessonResourceSummarySerializer(many=True, read_only=True)
@@ -79,8 +90,8 @@ class LessonSerializer(serializers.ModelSerializer):
     class Meta:
         model = Lesson
         fields = [
-            "id", "module", "title", "content", "video_url", "video_id", "estimated_minutes", "order", "completed", "locked",
-            "resources",
+            "id", "module", "title", "content", "video_url", "video_id", "more_videos", "estimated_minutes", "order",
+            "completed", "locked", "resources",
         ]
 
     def get_locked(self, obj):
@@ -88,6 +99,11 @@ class LessonSerializer(serializers.ModelSerializer):
 
     def get_video_id(self, obj):
         return youtube.video_id(obj.video_url)
+
+    def validate_more_videos(self, value):
+        if len(value) > 6:
+            raise serializers.ValidationError("List at most 6 more videos per lesson.")
+        return value
 
     def validate_video_url(self, value):
         # The model validator has already rejected non-YouTube links; store one canonical form.
@@ -98,6 +114,7 @@ class LessonSerializer(serializers.ModelSerializer):
         if data["locked"]:
             data["content"] = data["video_url"] = ""
             data["video_id"] = None
+            data["more_videos"] = []
         return data
 
     def get_completed(self, obj):
@@ -176,9 +193,17 @@ class CourseDetailSerializer(CourseListSerializer):
     instructor = TutorInfoSerializer(read_only=True)
     certificate = serializers.SerializerMethodField()
     payment = serializers.SerializerMethodField()
+    progress = serializers.SerializerMethodField()
 
     class Meta(CourseListSerializer.Meta):
-        fields = CourseListSerializer.Meta.fields + ["modules", "certificate", "payment"]
+        fields = CourseListSerializer.Meta.fields + ["modules", "certificate", "payment", "progress"]
+
+    def get_progress(self, obj):
+        """The current user's way through the course (lessons, quizzes, tests), once enrolled."""
+        request = self.context.get("request")
+        if not request or not request.user.is_authenticated or not obj.enrollments.filter(student=request.user).exists():
+            return None
+        return obj.progress_for(request.user)
 
     def get_payment(self, obj):
         """The current user's latest unfinished or successful payment for this course, if any."""

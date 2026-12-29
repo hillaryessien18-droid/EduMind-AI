@@ -6,7 +6,8 @@ import { Link, useParams, useSearchParams } from "react-router-dom";
 import CourseCover from "../components/courses/CourseCover";
 import CourseSchedule from "../components/courses/CourseSchedule";
 import LessonResources from "../components/courses/LessonResources";
-import LessonVideo from "../components/courses/LessonVideo";
+import CourseProgress from "../components/courses/CourseProgress";
+import LessonVideos from "../components/courses/LessonVideos";
 import TutorCard from "../components/courses/TutorCard";
 import CheckoutModal from "../components/payments/CheckoutModal";
 import { ErrorState, Spinner, Toast, type ToastMessage } from "../components/ui/States";
@@ -95,6 +96,9 @@ export default function CourseDetail() {
   if (!course) return <div className="grid place-items-center py-24"><Spinner label="Loading course" /></div>;
 
   const lessons = course.modules?.flatMap((m) => m.lessons) ?? [];
+  // In course order: each quiz after the lesson it follows, tests (e.g. the final test) last.
+  const position = (q: Quiz) => (q.kind === "test" ? Infinity : lessons.findIndex((l) => l.id === q.lesson));
+  const orderedQuizzes = [...quizzes].sort((a, b) => position(a) - position(b));
   const canManage = user?.role === "admin" || course.instructor.id === user?.id;
   const done = lessons.filter((l) => l.completed).length;
   const selfPacedMinutes = lessons.reduce((sum, l) => sum + l.estimated_minutes, 0);
@@ -141,12 +145,7 @@ export default function CourseDetail() {
           <Link to={`/certificates/${course.certificate}`} className="btn-primary">View certificate</Link>
         </div>
       )}
-      {course.is_enrolled && !course.certificate && lessons.length > 0 && (
-        <p className="flex items-center gap-2 text-sm text-slate-500">
-          <Award className="h-4 w-4 text-amber-500" aria-hidden />
-          Complete all {lessons.length} lessons to earn your certificate of completion ({lessons.length - done} to go).
-        </p>
-      )}
+      {course.progress && <CourseProgress progress={course.progress} certificate={course.certificate} />}
 
       <div className="grid gap-4 xl:grid-cols-3">
         <aside className="card p-4">
@@ -193,7 +192,7 @@ export default function CourseDetail() {
                 </div>
               ) : (
                 <>
-                  {active.video_id && <LessonVideo videoId={active.video_id} title={active.title} />}
+                  <LessonVideos key={active.id} lesson={active} />
                   <div className="prose-chat text-sm leading-relaxed"><ReactMarkdown>{active.content || "_This lesson has no content yet._"}</ReactMarkdown></div>
                 </>
               )}
@@ -214,7 +213,7 @@ export default function CourseDetail() {
         <section className="card p-5">
           <h2 className="mb-3 flex items-center gap-2 font-semibold"><ClipboardCheck className="h-5 w-5 text-brand-500" aria-hidden /> Quizzes &amp; tests</h2>
           <ul className="grid gap-2 sm:grid-cols-2">
-            {quizzes.map((q) => (
+            {orderedQuizzes.map((q) => (
               <li key={q.id}>
                 <Link to={`/quizzes/${q.id}`} className="flex items-center gap-3 rounded-xl border border-slate-200 p-3 hover:border-brand-300 dark:border-white/10">
                   <span className={`rounded-md px-2 py-0.5 text-xs font-medium ${q.kind === "test" ? "bg-accent-500/10 text-accent-600" : "bg-brand-50 text-brand-700 dark:bg-brand-500/10 dark:text-brand-200"}`}>{q.kind === "test" ? "Test" : "Quiz"}</span>
