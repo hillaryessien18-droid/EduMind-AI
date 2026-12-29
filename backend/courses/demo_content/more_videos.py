@@ -460,5 +460,181 @@ MORE_VIDEOS = {
             ('TZkpFj6vikU', 'Digital Marketing Episode 3 Know Your Audience.', 'Knowitrix'),
             ('kB39u6bCVeI', 'Unlocking Digital Success Know Your Audience.!   Lesson no 02', 'Digital Guru 2.o'),
         ],
+        'Positioning and value proposition': [
+            ('ugYeT3sxuQw', 'Marketing: Positioning, Differentiation, and Value Proposition', 'Brian K. McCarthy'),
+            ('BpwLdn2Imk4', 'Value Proposition : Marketing and Positioning Strategy', 'KeepUp Education'),
+        ],
+        'Search engine optimisation (SEO)': [
+            ('_s2h7X-c2jE', "SEO in 2025: How I'd Learn it if I Were Starting Over", 'Ahrefs'),
+            ('5Zz8VbFixOI', 'Understand search engine optimization (SEO) | Google Digital Marketing & E-commerce Certificate', 'Grow with Google'),
+        ],
+        'Content and email marketing': [
+            ('CBUF5V4iNgU', 'Digital Marketing 101 (A Beginner’s Guide To Marketing In 2026)', 'Adam Erhart'),
+            ('h95cQkEWBx0', 'Digital Marketing 101 (A Beginner’s Guide To Marketing)', 'Adam Erhart'),
+        ],
+        'Paid advertising basics': [
+            ('ol0v779BlAA', 'How To Master Paid Social Media Advertising Like A Pro', 'HubSpot Marketing'),
+            ('h_uis-gVx0k', 'Instagram Marketing for Beginners (2026) - Full Guide', 'Marketing Explained'),
+        ],
+        'Setting goals and KPIs': [
+            ('JBJTA9-rhuo', 'How to Set SMART Goals in Digital Marketing | Goals, KPIs & Examples', 'Karun Devkota'),
+            ('mP9vHgwIkEs', 'How to Set Social Media Marketing Goals (Step by Step)', 'HubSpot Marketing'),
+        ],
+        'Analytics and attribution': [
+            ('vtoi4UxEcD4', '3.1 Analytics Basics, KPIs, Funnels, Attribution', 'Professor Sean McGinnis'),
+            ('HbFTMhHRhmQ', 'So What? Basic Attribution Modeling in Google Analytics 4', 'Trust Insights'),
+        ],
+        'Building your digital marketing plan': [
+            ('YhK_PGhdPe8', 'What is Digital Marketing for Beginners? (Tutorial)', 'HubSpot Marketing'),
+            ('IjS9eTpmhgk', '10 Marketing Strategies Guaranteed to Grow ANY Business (PROVEN & PROFITABLE)', 'Adam Erhart'),
+        ],
+    },
+    'Social Media Marketing & Content Creation': {
+        'Choosing the right platforms': [
+            ('LcQkhJbhNGo', 'Social Media Platforms for Business: How to Choose the Best One', 'Social Media with Josie'),
+            ('OOAk8xjgB2s', 'Social Media Success: How to Strategically Choose the Right Platforms', 'Social Media College'),
+        ],
+        'Defining your brand voice': [
+            ('yI6aoRY0X-Q', '6 Steps To Crafting A Totally Irresistible & Unique Brand Voice', 'Alex Cattoni'),
+            ('et-a39drCsU', 'Branding 101: How To Build Customer Loyalty With Brand Voice', 'Alex Cattoni'),
+        ],
+        'Content pillars and calendars': [
+            ('-uYTpGonmoI', 'How to Create Content Pillars for Your Social Media Strategy', 'Amber Figlow'),
+            ('jHIqpoYnjAg', 'How to Create Content Pillars for Your Social Media Strategy Beginner Guide', 'Estelledia '),
+        ],
+        'Writing captions and hooks': [
+            ('pbFHtQcTB1w', 'Writing Unforgettable Captions for Social Media ', 'Brad Hauck – AI Digital Products & Marketing'),
+            ('4cYPvMa28X0', 'How To Write Engaging Instagram Captions (6 Copywriting Tips & Examples)', 'Alex Cattoni'),
+        ],
+        'Short-form video': [
+            ('udUXgrharEI', 'Storytelling for Short Form Video: Create Attention-Grabbing Content!', 'B&H Photo Video Pro Audio'),
+            ('1WTD-V2F_N8', 'How to create a stand-out SOCIAL MEDIA STRATEGY for your small business + how to film & edit videos', 'Chantal Leonhardt'),
+        ],
+        'Design tools for social content': [
+            ('eea_h19WF00', 'How to Create 30 Days of Content in under 60 Minutes Using AI (Claude + Canva)', 'Modern Millie'),
+            ('xDSPmIO1_jk', '200 Social Media Posts In 10 Minutes Using ChatGPT & Canva', 'Modern Millie'),
+        ],
+        'Community management': [
+            ('gu9ujtHDLts', 'Social Media Content Creation and Community Management', 'Michelle Ann Beringuel'),
+            ('-t2NCzzL2Ro', 'Social Media Management Workflow', 'The Social Shells'),
+        ],
+        'Social media analytics': [
+            ('x60gG9zi0bI', '5 Proven Social Media Marketing Strategies to Grow ANY Business', 'Adam Erhart'),
+            ('iL8SK8t5CvM', 'How to Master Social Media SEO in 2026 (Complete Guide)', 'Neil Patel'),
+        ],
+        'Influencers and paid social': [
+            ('O3iIIAxppPo', 'How to start a social media marketing agency step by step | 2027 FULL GUIDE', 'Jade Beason'),
+            ('RmwI_QqcPQc', 'How To Market Your Business On Social Media', 'Marley Jaxx'),
+        ],
+    },
+    'Marketing Analytics & Growth': {
+        'Setting up tracking correctly': [
+            ('Je_sl8YTjoU', 'Performance Marketing | Setting Targets, Tracking Conversions & Scaling', 'Eric Andrews'),
+            ('Cl7M4w0LKhU', 'Marketing Attribution Tutorial: Everything You Need to Get Started', 'Ruben Ugarte'),
+        ],
+        'Funnels and conversion rates': [
+            ('QxYzGNJlhHw', 'How to Optimize Funnels for Higher Conversions (CRO Guide) | Growthway Advertising', 'Growthway Advertising '),
+            ('yPTJW0RTNaE', 'Funnel Analytics for Crypto: How to Measure Conversion and Drop-Offs', 'Formo Analytics'),
+        ],
+        'Cohort and retention analysis': [
+            ('uAdCNVfbuFk', 'How to Calculate Churn & Retention with Cohort Analysis (SQL + Google Sheets)', 'mackan.sql: Senior Data Analytics & Modeling'),
+            ('OwCATJh4lNg', 'Customer Retention & Cohort Analysis | How VCs Calculate Customer Retention', 'Eric Andrews'),
+        ],
+        'A/B testing done right': [
+            ('vV3g5VuSrIQ', 'How to Do A/B Testing: 15 Steps for the Perfect Split Test', 'HubSpot Marketing'),
+            ('DUNk4GPZ9bw', 'A/B Testing in Data Science Interviews by a Google Data Scientist | DataInterview', 'DataInterview'),
+        ],
+        'Statistics for marketers': [
+            ('44gKudEw2u8', 'Excel for Marketers | Learn Excel for Data Analysis in Digital Marketing', 'Amit Vidhate '),
+            ('EGiRoxobMjk', 'Marketing Data Analysis: Pivot Tables, Cohort Sheets & SQL Basics | Analytics & Retention #09 | GoAI', 'GoAIRm'),
+        ],
+        'Growth loops and experiments backlog': [
+            ('Vc6ij1ilhwc', 'Head of Growth at Lovable | Why Growth Playbooks Are Crumbling—and What’s Next', 'Product School'),
+            ('6P_H9eDNBcA', 'My SaaS User Growth System: Get Your First 100 - 1,000+ Users', 'Simon Høiberg'),
+        ],
+        'Customer lifetime value and CAC': [
+            ('0zKGPAiZOEw', 'What is the Customer Lifetime Value (LTV)? Marketing Analytics For Beginners', 'OWOX'),
+            ('CRz85KG83vo', 'Excel CLV Calculator | Customer Lifetime Value Formula', 'Analytics With Tayyab'),
+        ],
+        'Building marketing dashboards': [
+            ('uzYq-WBlstI', 'How To Build A Live Marketing Dashboard In Google Sheets (2026 Tutorial)', 'Tutorial Made Easy '),
+            ('ZgGmaLt0FT8', 'How to Build a Live Marketing Dashboard in Google Sheets (2026 Tutorial)', 'Tutorial Made Easy '),
+        ],
+    },
+    'Advanced Cybersecurity Essentials': {
+        'The CIA triad and security principles': [
+            ('haUyKf_O56w', 'The CIA Triad | Information Security Management Fundamentals Course', 'Instructor Alton'),
+            ('yyXUb8Bmg78', 'Cybersecurity for Beginners: CIA Triad Explained Through Rap (CompTIA Security+)', 'Turnt Tech Teacher'),
+        ],
+        'Threats, vulnerabilities and risk': [
+            ('YnMcyn4DLMc', 'Cybersecurity Risks Explained | Common Threats, Vulnerabilities & Controls', 'Sameh Herakly'),
+            ('uFBa-2CK_Gw', 'AP Cybersecurity 3.1 | Network Vulnerabilities & Attacks Explained', 'CyberTeaches'),
+        ],
+        'Identity and access management': [
+            ('fvs2MHfagcs', 'Fastest Way to Learn Identity and Access Management (IAM) and ACTUALLY get a job (Updated 2026)', 'UnixGuy | Cyber Security'),
+            ('5uNifnVlBy4', 'Cybersecurity Architecture: Who Are You? Identity and Access Management', 'IBM Technology'),
+        ],
+        'Cryptography in practice': [
+            ('NuyzuNBFWxQ', '7 Cryptography Concepts EVERY Developer Should Know', 'Fireship'),
+            ('o_g-M7UBqI8', 'Encryption - Symmetric Encryption vs Asymmetric Encryption - Cryptography - Practical TLS', 'Practical Networking'),
+        ],
+        'Network security and firewalls': [
+            ('inWWhr5tnEA', 'What Is Cyber Security | How It Works? | Cyber Security In 7 Minutes | Cyber Security | Simplilearn', 'Simplilearn'),
+            ('K4ilFsm2GvA', 'Firewall Fundamentals Explained | Network Security for Beginners', 'Antisyphon Training'),
+        ],
+        'Secure applications and the OWASP Top 10': [
+            ('hs6O9mSaoRc', 'OWASP Top 10: Essential Web Application Security Risks to Know (2025)', 'StackHawk'),
+            ('5uJxdNxXibU', 'Web Security Essentials (OWASP): 10 Concepts Explained with Real-Life Examples', 'Code in Real Life'),
+        ],
+        'Security monitoring and SIEM': [
+            ('iyH05XwkrxU', 'Cybersecurity Defense Evolution | SIEM, EDR, XDR & SOAR Explained | Cybersecurity Basics', 'CyberSharks'),
+            ('ZOnfwh9zH28', 'SIEM Explained in Minutes | Your Quick Guide to Cybersecurity Monitoring', 'InfosecTrain'),
+        ],
+        'Incident response': [
+            ('4MGVTpXAAmo', 'Incident Response Lifecycle Explained', 'Cyber connect'),
+            ('2BOOl8_nwjQ', 'SOC 101: Real-time Incident Response Walkthrough', 'Exabeam'),
+        ],
+        'Building a security culture': [
+            ('z3eoEDgGfkw', 'How To Build a Security Culture in IT', 'Software Engineering With Scott Moore'),
+            ('kY8thg5qPEw', 'Building Security In – DevSecOps - Noopur Davis', 'ChariotSolutions'),
+        ],
+    },
+    'Ethical Hacking & Penetration Testing': {
+        "The ethical hacker's rules of engagement": [
+            ('2Hx8zJJAGLc', 'Penetration Testing Scoping & Rules of Engagement (RoE) Guide #AkannoSecurityLabs', 'Akanno Security Labs'),
+            ('Sy_c-s5fkcc', 'Penetration Testing Methodology | Ethical Hacking for Beginners', 'Instructor Alton'),
+        ],
+        'Building a safe practice lab': [
+            ('SXMkY-u8Vhk', 'How to Build Your Own Virtual Lab to Practice Penetration Testing', 'Nielsen Networking'),
+            ('xR6Pb-LC4C0', 'Build an Ethical Hacking Home-Lab with Websploit', 'Daniel Lowrie'),
+        ],
+        'Penetration testing methodology': [
+            ('B7tTQ272OHE', 'Simple Penetration Testing Tutorial for Beginners!', 'Loi Liang Yang'),
+            ('wlqUO09J-nw', 'Penetration Testing with Nmap: A Comprehensive Tutorial', 'Nielsen Networking'),
+        ],
+        'Reconnaissance and OSINT': [
+            ('GZjf80FlVIA', 'Ethical Hacking #03: Reconnaissance & OSINT (Profiling a Target)', 'Noah explains hacking'),
+            ('UW92Ys-LsLU', 'Every OSINT Technique Explained in 5 Minutes', 'Mr Ethical Hacker'),
+        ],
+        'Scanning and enumeration': [
+            ('WvSEkPU1n0I', 'Introduction To Pentesting - Enumeration', 'HackerSploit'),
+            ('aOn6NDf47yQ', 'Scanning and Enumeration   Part 1', 'Learn Ethical Hacking'),
+        ],
+        'Exploiting common vulnerabilities': [
+            ('INNPZUzvHU4', 'Advanced Penetration Testing – Finding and Exploiting Security Weaknesses', 'Vinrays Academy'),
+            ('bU12efPfkRc', 'Introduction to Exploitation in Ethical Hacking: How Vulnerabilities Become Exploits', 'Zero to Hacker'),
+        ],
+        'Privilege escalation basics': [
+            ('Bam96I0WzuA', 'Ethical Hacking #10: Privilege Escalation (User → Root / SYSTEM)', 'Noah explains hacking'),
+            ('Whmu3LPfSug', 'Privilege Escalation Basics | System Hacking | Ethical Hacking Full Course | Day - 60', 'CyberCracker'),
+        ],
+        'Writing a penetration test report': [
+            ('NEz4SfjjwvU', 'Tips for How to Create a Pen (Penetration) Testing Report - Download Report Sample', 'ACI Learning'),
+            ('bHHiXeiv890', 'Experiment 7: How to Write a Professional Penetration Testing Report | Deliverables Guide', 'sam'),
+        ],
+        'Careers and certifications': [
+            ('dnXXozJ7DEA', 'Best Certifications for a H@cker | Jobs in Penetration Testing', 'Bitten Tech'),
+            ('XLvPpirlmEs', 'What Is Ethical Hacking? | Ethical Hacking In 8 Minutes | Ethical Hacking Explanation | Simplilearn', 'Simplilearn'),
+        ],
     },
 }
