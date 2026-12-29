@@ -254,13 +254,19 @@ ANTHROPIC_INPUT_COST_PER_M = float(os.getenv("ANTHROPIC_INPUT_COST_PER_M", "4.00
 ANTHROPIC_OUTPUT_COST_PER_M = float(os.getenv("ANTHROPIC_OUTPUT_COST_PER_M", "20.00"))
 
 # --- Email -----------------------------------------------------------------
-# Every message goes to the address the user registered with. Without SMTP settings,
-# emails are printed to the console so local development needs no mail server.
+# Every message goes to the address the user registered with. BREVO_API_KEY sends through
+# Brevo's HTTPS API (works where SMTP ports are blocked, e.g. Render's free plan) and takes
+# priority; otherwise SMTP once EMAIL_HOST is set. Without either, emails are printed to the
+# console so local development needs no mail server.
+BREVO_API_KEY = os.getenv("BREVO_API_KEY", "")
 EMAIL_HOST = os.getenv("EMAIL_HOST", "")
-EMAIL_BACKEND = os.getenv("EMAIL_BACKEND") or (
-    "django.core.mail.backends.smtp.EmailBackend" if EMAIL_HOST
-    else "django.core.mail.backends.console.EmailBackend"
-)
+if BREVO_API_KEY:
+    EMAIL_BACKEND = "edumind.brevo_email.BrevoEmailBackend"
+else:
+    EMAIL_BACKEND = os.getenv("EMAIL_BACKEND") or (
+        "django.core.mail.backends.smtp.EmailBackend" if EMAIL_HOST
+        else "django.core.mail.backends.console.EmailBackend"
+    )
 EMAIL_PORT = int(os.getenv("EMAIL_PORT", "587"))
 EMAIL_HOST_USER = os.getenv("EMAIL_HOST_USER", "")
 EMAIL_HOST_PASSWORD = os.getenv("EMAIL_HOST_PASSWORD", "")

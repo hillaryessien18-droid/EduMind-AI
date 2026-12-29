@@ -44,11 +44,12 @@ services:
         sync: false
       - key: CLOUDINARY_API_SECRET
         sync: false
-      - key: EMAIL_BACKEND
-        value: django.core.mail.backends.smtp.EmailBackend
       - key: PAYPAL_MODE
         value: live
       - key: FRONTEND_URL
+        sync: false
+      # Emails go through Brevo's HTTPS API (Render's free plan blocks SMTP ports).
+      - key: BREVO_API_KEY
         sync: false
       - key: EMAIL_HOST
         sync: false
