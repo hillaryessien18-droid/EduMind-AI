@@ -4,6 +4,10 @@ set -o errexit
 pip install -r requirements.txt
 python manage.py collectstatic --no-input
 python manage.py migrate
+# ADMIN_EMAIL + ADMIN_PASSWORD create (or reset) the admin account, since Render's free plan has no shell.
+if [ -n "${ADMIN_EMAIL:-}" ]; then
+  python manage.py ensure_admin
+fi
 # SEED_DEMO=true fills the site with the demo catalog (courses, videos, quizzes, session files).
 # Safe on every deploy: only missing pieces are added. Demo accounts can't sign in unless
 # DEMO_PASSWORD is set, since the default password is public in this repository.

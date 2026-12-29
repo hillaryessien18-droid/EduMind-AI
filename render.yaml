@@ -27,6 +27,11 @@ services:
         value: gemini
       - key: GEMINI_API_KEY
         sync: false
+      # Creates (or resets) the admin account on each deploy; sign in at /admin/ with these.
+      - key: ADMIN_EMAIL
+        sync: false
+      - key: ADMIN_PASSWORD
+        sync: false
       # Fill the site with the demo catalog on each deploy (only missing pieces are added).
       - key: SEED_DEMO
         value: "true"

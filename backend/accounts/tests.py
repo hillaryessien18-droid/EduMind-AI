@@ -1,6 +1,10 @@
+from io import StringIO
+from unittest import mock
 from urllib.parse import parse_qs, urlparse
 
 from django.core import mail
+from django.core.management import CommandError, call_command
+from django.test import TestCase
 from django.urls import reverse
 from rest_framework.test import APITestCase
 
@@ -104,3 +108,24 @@ class EmailVerificationTests(APITestCase):
         res = self.client.post(reverse("login"), {"email": "ada@example.com", "password": "wrong"})
         self.assertEqual(res.status_code, 401)
         self.assertEqual(len(mail.outbox), 1)
+
+
+class EnsureAdminTests(TestCase):
+    def run_with(self, **env):
+        with mock.patch.dict("os.environ", env):
+            call_command("ensure_admin", stdout=StringIO())
+
+    def test_creates_then_resets_the_admin(self):
+        self.run_with(ADMIN_EMAIL="Owner@Example.com", ADMIN_PASSWORD="First-pass-2026!")
+        admin = User.objects.get(email="owner@example.com")
+        self.assertTrue(admin.is_superuser and admin.is_staff and admin.email_verified)
+        self.assertEqual(admin.role, User.Role.ADMIN)
+        self.run_with(ADMIN_EMAIL="owner@example.com", ADMIN_PASSWORD="Second-pass-2026!")
+        admin.refresh_from_db()
+        self.assertTrue(admin.check_password("Second-pass-2026!"))
+        self.assertEqual(User.objects.count(), 1)
+
+    def test_refuses_a_weak_password(self):
+        with self.assertRaises(CommandError):
+            self.run_with(ADMIN_EMAIL="owner@example.com", ADMIN_PASSWORD="123")
+        self.assertFalse(User.objects.exists())
